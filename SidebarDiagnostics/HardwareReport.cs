@@ -105,6 +105,9 @@ namespace SidebarDiagnostics
             AppendSideMonMonitors(sb, liveManager);
             sb.AppendLine();
 
+            AppendBatteryDevices(sb);
+            sb.AppendLine();
+
             AppendWmiFallbacks(sb);
 
             string scrubbed = ScrubReport(sb.ToString());
@@ -803,6 +806,72 @@ namespace SidebarDiagnostics
                         sb.AppendLine($"  Monitor: {monitorName} | Metrics: {total} | No value: 0");
                     }
                 }
+            }
+        }
+
+        private static void AppendBatteryDevices(StringBuilder sb)
+        {
+            IReadOnlyList<SidebarDiagnostics.Devices.DeviceBatteryReading> readings = null;
+            try
+            {
+                readings = SidebarDiagnostics.Devices.DeviceBatteryService.Instance.GetSnapshot();
+                if (readings == null || readings.Count == 0)
+                {
+                    using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+                    {
+                        readings = SidebarDiagnostics.Devices.DeviceBatteryService.Instance
+                            .PollNowAsync(cts.Token)
+                            .GetAwaiter()
+                            .GetResult();
+                    }
+                }
+            }
+            catch
+            {
+                readings = Array.Empty<SidebarDiagnostics.Devices.DeviceBatteryReading>();
+            }
+
+            AppendBatteryDevices(sb, readings);
+        }
+
+        internal static void AppendBatteryDevices(StringBuilder sb, IReadOnlyList<SidebarDiagnostics.Devices.DeviceBatteryReading> readings)
+        {
+            sb.AppendLine("=== Battery devices ===");
+
+            if (readings == null || readings.Count == 0)
+            {
+                sb.AppendLine("(none detected)");
+                return;
+            }
+
+            foreach (SidebarDiagnostics.Devices.DeviceBatteryReading device in readings)
+            {
+                if (device == null)
+                {
+                    continue;
+                }
+
+                string safeName = SidebarDiagnostics.Devices.DeviceBatteryIdentity.SanitizeDisplayName(device.Name) ?? "Device";
+                string levelText;
+                if (device.Percent.HasValue)
+                {
+                    levelText = $"{Math.Clamp(device.Percent.Value, 0, 100)}%";
+                }
+                else if (device.CoarseLevel.HasValue && device.CoarseLevel.Value != SidebarDiagnostics.Devices.CoarseBatteryLevel.Unknown)
+                {
+                    levelText = $"{device.CoarseLevel.Value} (~{SidebarDiagnostics.Devices.DeviceBatteryIdentity.CoarseToPercent(device.CoarseLevel.Value)}%)";
+                }
+                else
+                {
+                    levelText = "No battery info";
+                }
+
+                string chargingText = device.IsCharging == true ? " [Charging]" : string.Empty;
+                string connText = device.IsConnected ? string.Empty : " (disconnected, cached)";
+                string source = string.IsNullOrWhiteSpace(device.SourceName) ? "Unknown" : device.SourceName;
+
+                // Intentionally omits device IDs and hardware/Bluetooth addresses.
+                sb.AppendLine($"  {safeName} | Kind: {device.Kind} | Source: {source} | Battery: {levelText}{chargingText}{connText}");
             }
         }
 

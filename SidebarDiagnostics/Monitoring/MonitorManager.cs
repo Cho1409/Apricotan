@@ -259,6 +259,10 @@ namespace SidebarDiagnostics.Monitoring
 
                     return TryGetCachedOfflineHardware(MonitorType.Fans, out hardware);
 
+                case MonitorType.Devices:
+                    hardware = DeviceMonitor.DiscoverDevices();
+                    return true;
+
                 default:
                     throw new ArgumentException("Invalid MonitorType.");
             }
@@ -616,6 +620,13 @@ namespace SidebarDiagnostics.Monitoring
                         config.Params
                         );
 
+                case MonitorType.Devices:
+                    return DevicePanel(
+                        config.Type,
+                        config.Hardware,
+                        config.Params
+                        );
+
                 default:
                     throw new ArgumentException("Invalid MonitorType.");
             }
@@ -680,6 +691,75 @@ namespace SidebarDiagnostics.Monitoring
                 FanMonitor.IconPathData,
                 _monitors
                 );
+        }
+
+        // null when no devices are enabled, so an empty card never shows in the sidebar
+        private MonitorPanel DevicePanel(MonitorType type, HardwareConfig[] hardwareConfig, ConfigParam[] parameters)
+        {
+            iMonitor[] _monitors = DeviceMonitor.GetInstances(hardwareConfig, parameters);
+
+            if (_monitors.Length == 0)
+            {
+                return null;
+            }
+
+            return new MonitorPanel(
+                type.GetDescription(),
+                DeviceMonitor.IconPathData,
+                _monitors
+                );
+        }
+
+        // Adds, updates or removes the Devices panel in-place without reopening LibreHardwareMonitor
+        // or reloading any other monitor panels.
+        public void RefreshDevicesPanel(MonitorConfig[] config)
+        {
+            if (_disposed || config == null)
+            {
+                return;
+            }
+
+            MonitorPanel[] current = _monitorPanels ?? Array.Empty<MonitorPanel>();
+            var remaining = new List<MonitorPanel>(current.Length + 1);
+
+            foreach (MonitorPanel panel in current)
+            {
+                if (panel?.Monitors != null && panel.Monitors.Any(m => m is DeviceMonitor))
+                {
+                    panel.Dispose();
+                }
+                else if (panel != null)
+                {
+                    remaining.Add(panel);
+                }
+            }
+
+            MonitorConfig devicesCfg = config.FirstOrDefault(c => c != null && c.Type == MonitorType.Devices);
+            if (devicesCfg != null && devicesCfg.Enabled)
+            {
+                MonitorPanel newPanel = DevicePanel(devicesCfg.Type, devicesCfg.Hardware, devicesCfg.Params);
+                if (newPanel != null)
+                {
+                    int insertIndex = remaining.Count;
+                    var orderedEnabled = config.Where(c => c != null && c.Enabled).OrderByDescending(c => c.Order).ToList();
+                    int cfgPos = orderedEnabled.FindIndex(c => c.Type == MonitorType.Devices);
+                    if (cfgPos >= 0)
+                    {
+                        var titlesBefore = new HashSet<string>(
+                            orderedEnabled.Take(cfgPos).Select(c => c.Type.GetDescription()),
+                            StringComparer.Ordinal);
+                        insertIndex = 0;
+                        while (insertIndex < remaining.Count && titlesBefore.Contains(remaining[insertIndex].Title))
+                        {
+                            insertIndex++;
+                        }
+                    }
+
+                    remaining.Insert(insertIndex, newPanel);
+                }
+            }
+
+            MonitorPanels = remaining.ToArray();
         }
 
         private void UpdateBoard()

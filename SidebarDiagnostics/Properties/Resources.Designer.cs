@@ -3122,5 +3122,47 @@ namespace SidebarDiagnostics.Framework {
         public static string ReportPreviewSaveToFile {
             get { return ResourceManager.GetString("ReportPreviewSaveToFile", resourceCulture); }
         }
+        public static string Devices {
+            get { return ResourceManager.GetString("Devices", resourceCulture); }
+        }
+        public static string DeviceDisconnected {
+            get { return ResourceManager.GetString("DeviceDisconnected", resourceCulture); }
+        }
+        public static string DeviceNoBatteryInfo {
+            get { return ResourceManager.GetString("DeviceNoBatteryInfo", resourceCulture); }
+        }
+        public static string SettingsDeviceAskOnConnect {
+            get { return ResourceManager.GetString("SettingsDeviceAskOnConnect", resourceCulture); }
+        }
+        public static string SettingsDeviceAskOnConnectTooltip {
+            get { return ResourceManager.GetString("SettingsDeviceAskOnConnectTooltip", resourceCulture); }
+        }
+        public static string SettingsDeviceLowBatteryAlert {
+            get { return ResourceManager.GetString("SettingsDeviceLowBatteryAlert", resourceCulture); }
+        }
+        public static string SettingsDeviceLowBatteryAlertTooltip {
+            get { return ResourceManager.GetString("SettingsDeviceLowBatteryAlertTooltip", resourceCulture); }
+        }
+        public static string SettingsDeviceHideDisconnected {
+            get { return ResourceManager.GetString("SettingsDeviceHideDisconnected", resourceCulture); }
+        }
+        public static string SettingsDeviceHideDisconnectedTooltip {
+            get { return ResourceManager.GetString("SettingsDeviceHideDisconnectedTooltip", resourceCulture); }
+        }
+        public static string SettingsDevicesEmptyHint {
+            get { return ResourceManager.GetString("SettingsDevicesEmptyHint", resourceCulture); }
+        }
+        public static string DevicePromptMessage {
+            get { return ResourceManager.GetString("DevicePromptMessage", resourceCulture); }
+        }
+        public static string DevicePromptMonitor {
+            get { return ResourceManager.GetString("DevicePromptMonitor", resourceCulture); }
+        }
+        public static string DevicePromptNotNow {
+            get { return ResourceManager.GetString("DevicePromptNotNow", resourceCulture); }
+        }
+        public static string DevicePromptNever {
+            get { return ResourceManager.GetString("DevicePromptNever", resourceCulture); }
+        }
     }
 }

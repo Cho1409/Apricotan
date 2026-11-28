@@ -81,6 +81,9 @@ namespace SidebarDiagnostics.Monitoring
                 case MonitorType.Fans:
                     return Resources.Fans;
 
+                case MonitorType.Devices:
+                    return Resources.Devices;
+
                 default:
                     throw new ArgumentException("Invalid MonitorType.");
             }

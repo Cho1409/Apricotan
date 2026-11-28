@@ -1720,4 +1720,60 @@
   <data name="ReportPreviewSaveToFile" xml:space="preserve">
     <value>Save to file...</value>
   </data>
+  <data name="Devices" xml:space="preserve">
+    <value>Devices</value>
+    <comment>Devices battery monitor title</comment>
+  </data>
+  <data name="DeviceDisconnected" xml:space="preserve">
+    <value>Disconnected</value>
+    <comment>Shown for a monitored device that is not currently connected</comment>
+  </data>
+  <data name="DeviceNoBatteryInfo" xml:space="preserve">
+    <value>No battery info</value>
+    <comment>Shown in Settings for a connected device that does not report a battery level</comment>
+  </data>
+  <data name="SettingsDeviceAskOnConnect" xml:space="preserve">
+    <value>Ask when a new device connects</value>
+    <comment>Devices option label</comment>
+  </data>
+  <data name="SettingsDeviceAskOnConnectTooltip" xml:space="preserve">
+    <value>Show a brief prompt when a Bluetooth or wireless device with a battery connects for the first time.</value>
+    <comment>Devices option tooltip</comment>
+  </data>
+  <data name="SettingsDeviceLowBatteryAlert" xml:space="preserve">
+    <value>Low battery alert (%)</value>
+    <comment>Devices low battery alert option label</comment>
+  </data>
+  <data name="SettingsDeviceLowBatteryAlertTooltip" xml:space="preserve">
+    <value>Highlight a device's battery once it drops to or below this percentage. Use 0 to disable.</value>
+    <comment>Devices low battery alert option tooltip</comment>
+  </data>
+  <data name="SettingsDeviceHideDisconnected" xml:space="preserve">
+    <value>Hide disconnected devices</value>
+    <comment>Devices hide disconnected option label</comment>
+  </data>
+  <data name="SettingsDeviceHideDisconnectedTooltip" xml:space="preserve">
+    <value>Hide devices that are currently disconnected; they reappear automatically when they reconnect.</value>
+    <comment>Devices hide disconnected option tooltip</comment>
+  </data>
+  <data name="SettingsDevicesEmptyHint" xml:space="preserve">
+    <value>Connect a Bluetooth or wireless device (such as a controller, headset, mouse or keyboard) and it will appear here.</value>
+    <comment>Shown in Settings when no wireless/controller devices are known yet</comment>
+  </data>
+  <data name="DevicePromptMessage" xml:space="preserve">
+    <value>{0} connected - show its battery on SideMon?</value>
+    <comment>First-connect device prompt message; {0} is the device name</comment>
+  </data>
+  <data name="DevicePromptMonitor" xml:space="preserve">
+    <value>Monitor</value>
+    <comment>First-connect device prompt accept button</comment>
+  </data>
+  <data name="DevicePromptNotNow" xml:space="preserve">
+    <value>Not now</value>
+    <comment>First-connect device prompt defer button</comment>
+  </data>
+  <data name="DevicePromptNever" xml:space="preserve">
+    <value>Never for this device</value>
+    <comment>First-connect device prompt permanent dismiss button</comment>
+  </data>
 </root>

@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SidebarDiagnostics.Devices;
+using SidebarDiagnostics.Framework;
+
+namespace SidebarDiagnostics.Monitoring
+{
+    public class DeviceMetric : BaseMetric
+    {
+        public DeviceMetric(string deviceId, string label, DeviceKind kind, int lowBatteryAlert, bool hideDisconnected)
+            : base(MetricKey.BatteryLevel, DataType.Percent, label, round: true, alertValue: 0)
+        {
+            DeviceId = deviceId;
+            _lowBatteryAlert = lowBatteryAlert;
+            _hideDisconnected = hideDisconnected;
+            _kind = kind;
+            _kindGlyph = DeviceBatteryIdentity.GetGlyphForKind(kind);
+
+            ApplyReading(null);
+        }
+
+        public string DeviceId { get; }
+
+        private DeviceKind _kind;
+        private string _kindGlyph;
+        private bool _isCharging;
+        private bool _isConnected;
+        private double _rowOpacity = 1.0d;
+        private readonly int _lowBatteryAlert;
+        private readonly bool _hideDisconnected;
+
+        public DeviceKind Kind
+        {
+            get { return _kind; }
+            private set
+            {
+                if (_kind == value) return;
+                _kind = value;
+                NotifyPropertyChanged("Kind");
+                KindGlyph = DeviceBatteryIdentity.GetGlyphForKind(value);
+            }
+        }
+
+        public string KindGlyph
+        {
+            get { return _kindGlyph; }
+            private set
+            {
+                if (string.Equals(_kindGlyph, value, StringComparison.Ordinal)) return;
+                _kindGlyph = value;
+                NotifyPropertyChanged("KindGlyph");
+            }
+        }
+
+        public bool IsCharging
+        {
+            get { return _isCharging; }
+            private set
+            {
+                if (_isCharging == value) return;
+                _isCharging = value;
+                NotifyPropertyChanged("IsCharging");
+            }
+        }
+
+        public bool IsConnected
+        {
+            get { return _isConnected; }
+            private set
+            {
+                if (_isConnected == value) return;
+                _isConnected = value;
+                NotifyPropertyChanged("IsConnected");
+            }
+        }
+
+        public double RowOpacity
+        {
+            get { return _rowOpacity; }
+            private set
+            {
+                if (Math.Abs(_rowOpacity - value) < 0.001d) return;
+                _rowOpacity = value;
+                NotifyPropertyChanged("RowOpacity");
+            }
+        }
+
+        public void ApplyReading(DeviceBatteryReading reading)
+        {
+            if (reading != null && reading.IsConnected)
+            {
+                if (reading.Kind != DeviceKind.Other)
+                {
+                    Kind = reading.Kind;
+                }
+
+                IsConnected = true;
+                RowOpacity = 1.0d;
+                IsVisible = true;
+                IsCharging = reading.IsCharging == true;
+
+                if (reading.HasBattery && reading.EffectivePercent.HasValue)
+                {
+                    int pct = reading.EffectivePercent.Value;
+                    Value = pct;
+                    nValue = pct;
+                    Append = "%";
+                    Text = DeviceBatteryIdentity.FormatBatteryText(reading.Percent, reading.CoarseLevel);
+                    IsAlert = _lowBatteryAlert > 0 && !IsCharging && pct <= _lowBatteryAlert;
+                }
+                else
+                {
+                    Value = 0;
+                    nValue = 0;
+                    Append = string.Empty;
+                    Text = Resources.DeviceNoBatteryInfo;
+                    IsAlert = false;
+                }
+            }
+            else
+            {
+                IsConnected = false;
+                IsCharging = false;
+                IsAlert = false;
+                RowOpacity = 0.5d;
+                Value = 0;
+                nValue = 0;
+                Append = string.Empty;
+                Text = Resources.DeviceDisconnected;
+                IsVisible = !_hideDisconnected;
+            }
+        }
+    }
+
+    public class DeviceMonitor : BaseMonitor
+    {
+        // 24x24 stroke-outline Bluetooth glyph matching the other sidebar panel icons
+        public const string IconPathData = "M7 7l10 10-5 5V2l5 5L7 17";
+
+        private readonly DeviceMetric[] _deviceMetrics;
+        private bool _disposed;
+
+        public DeviceMonitor(DeviceMetric[] metrics)
+            : base("Devices", Resources.Devices, showName: false)
+        {
+            _deviceMetrics = metrics ?? Array.Empty<DeviceMetric>();
+            Metrics = _deviceMetrics.Cast<iMetric>().ToArray();
+
+            ApplySnapshot(DeviceBatteryService.Instance.GetSnapshot());
+            DeviceBatteryService.Instance.DevicesUpdated += OnDevicesUpdated;
+            DeviceBatteryService.Instance.SetPanelVisible(true);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (!_disposed)
+            {
+                if (disposing)
+                {
+                    DeviceBatteryService.Instance.DevicesUpdated -= OnDevicesUpdated;
+                    DeviceBatteryService.Instance.SetPanelVisible(false);
+                }
+
+                _disposed = true;
+            }
+
+            base.Dispose(disposing);
+        }
+
+        public override void Update()
+        {
+            ApplySnapshot(DeviceBatteryService.Instance.GetSnapshot());
+        }
+
+        private void OnDevicesUpdated(IReadOnlyList<DeviceBatteryReading> snapshot)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            ApplySnapshot(snapshot);
+        }
+
+        private void ApplySnapshot(IReadOnlyList<DeviceBatteryReading> snapshot)
+        {
+            Dictionary<string, DeviceBatteryReading> byId = new Dictionary<string, DeviceBatteryReading>(StringComparer.OrdinalIgnoreCase);
+            if (snapshot != null)
+            {
+                foreach (DeviceBatteryReading reading in snapshot)
+                {
+                    if (reading != null && !string.IsNullOrEmpty(reading.Id))
+                    {
+                        byId[reading.Id] = reading;
+                    }
+                }
+            }
+
+            foreach (DeviceMetric metric in _deviceMetrics)
+            {
+                byId.TryGetValue(metric.DeviceId, out DeviceBatteryReading reading);
+                metric.ApplyReading(reading);
+            }
+        }
+
+        public static HardwareConfig[] DiscoverDevices()
+        {
+            IReadOnlyList<DeviceBatteryReading> known = DeviceBatteryService.Instance.GetKnownDevices();
+            if (known == null || known.Count == 0)
+            {
+                return Array.Empty<HardwareConfig>();
+            }
+
+            return known
+                .Select(d => new HardwareConfig
+                {
+                    ID = d.Id,
+                    Name = d.Name,
+                    ActualName = d.Name,
+                    Enabled = false,
+                    Status = FormatSettingsStatus(d)
+                })
+                .ToArray();
+        }
+
+        public static string FormatSettingsStatus(DeviceBatteryReading reading)
+        {
+            if (reading == null || !reading.IsConnected)
+            {
+                return Resources.DeviceDisconnected;
+            }
+
+            if (!reading.HasBattery)
+            {
+                return Resources.DeviceNoBatteryInfo;
+            }
+
+            string pct = DeviceBatteryIdentity.FormatBatteryText(reading.Percent, reading.CoarseLevel);
+            if (reading.IsCharging == true)
+            {
+                return pct + " \u26A1";
+            }
+
+            return pct;
+        }
+
+        public static iMonitor[] GetInstances(HardwareConfig[] hardwareConfig, ConfigParam[] parameters)
+        {
+            if (hardwareConfig == null || hardwareConfig.Length == 0)
+            {
+                return Array.Empty<iMonitor>();
+            }
+
+            int lowAlert = parameters != null && parameters.Any(p => p.Key == ParamKey.DeviceLowBatteryAlert)
+                ? parameters.GetValue<int>(ParamKey.DeviceLowBatteryAlert)
+                : 20;
+
+            bool hideDisconnected = parameters == null ||
+                !parameters.Any(p => p.Key == ParamKey.DeviceHideDisconnected) ||
+                parameters.GetValue<bool>(ParamKey.DeviceHideDisconnected);
+
+            IReadOnlyList<DeviceBatteryReading> known = DeviceBatteryService.Instance.GetKnownDevices();
+            Dictionary<string, DeviceBatteryReading> knownById = new Dictionary<string, DeviceBatteryReading>(StringComparer.OrdinalIgnoreCase);
+            foreach (DeviceBatteryReading r in known)
+            {
+                if (r != null && !string.IsNullOrEmpty(r.Id))
+                {
+                    knownById[r.Id] = r;
+                }
+            }
+
+            DeviceMetric[] metrics = hardwareConfig
+                .Where(h => h != null && h.Enabled && !string.IsNullOrWhiteSpace(h.ID))
+                .OrderByDescending(h => h.Order)
+                .ThenBy(h => h.Name ?? h.ActualName ?? string.Empty, StringComparer.CurrentCultureIgnoreCase)
+                .Select(h =>
+                {
+                    knownById.TryGetValue(h.ID, out DeviceBatteryReading match);
+                    string label = !string.IsNullOrWhiteSpace(h.Name) ? h.Name : (h.ActualName ?? match?.Name ?? "Device");
+                    DeviceKind kind = match != null ? match.Kind : DeviceBatteryIdentity.ClassifyKind(label);
+                    return new DeviceMetric(h.ID, label, kind, lowAlert, hideDisconnected);
+                })
+                .ToArray();
+
+            if (metrics.Length == 0)
+            {
+                return Array.Empty<iMonitor>();
+            }
+
+            return new iMonitor[]
+            {
+                new DeviceMonitor(metrics)
+            };
+        }
+    }
+}

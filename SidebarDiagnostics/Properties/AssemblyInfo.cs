@@ -21,7 +21,7 @@ using System.Windows;
 // COM, set the ComVisible attribute to true on that type.
 [assembly: ComVisible(false)]
 
-[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows7.0")]
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows10.0.17763.0")]
 
 //In order to begin building localizable applications, set 
 //<UICulture>CultureYouAreCodingWith</UICulture> in your .csproj file
@@ -53,5 +53,5 @@ using System.Windows;
 // You can specify all the values or you can default the Build and Revision Numbers 
 // by using the '*' as shown below:
 // [assembly: AssemblyVersion("1.0.*")]
-[assembly: AssemblyVersion("4.5.8.0")]
-[assembly: AssemblyFileVersion("4.5.8.0")]
+[assembly: AssemblyVersion("4.5.9.0")]
+[assembly: AssemblyFileVersion("4.5.9.0")]

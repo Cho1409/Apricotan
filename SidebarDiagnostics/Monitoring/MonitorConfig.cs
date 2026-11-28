@@ -30,7 +30,8 @@ namespace SidebarDiagnostics.Monitoring
         Motherboard,
         Battery,
         AIUsage,
-        Fans
+        Fans,
+        Devices
     }
 
     public class MonitorConfig : INotifyPropertyChanged, ICloneable
@@ -263,7 +264,7 @@ namespace SidebarDiagnostics.Monitoring
         {
             get
             {
-                return new MonitorConfig[9]
+                return new MonitorConfig[10]
                 {
                     new MonitorConfig()
                     {
@@ -458,6 +459,20 @@ namespace SidebarDiagnostics.Monitoring
                             ConfigParam.Defaults.UsageAlert,
                             ConfigParam.Defaults.ShowSignInButton,
                             ConfigParam.Defaults.ShowProviderIcon
+                        }
+                    },
+                    new MonitorConfig()
+                    {
+                        Type = MonitorType.Devices,
+                        Enabled = false,
+                        Order = 0,
+                        Hardware = new HardwareConfig[0],
+                        Metrics = new MetricConfig[0],
+                        Params = new ConfigParam[3]
+                        {
+                            ConfigParam.Defaults.DeviceAskOnConnect,
+                            ConfigParam.Defaults.DeviceLowBatteryAlert,
+                            ConfigParam.Defaults.DeviceHideDisconnected
                         }
                     }
                 };
@@ -764,6 +779,29 @@ namespace SidebarDiagnostics.Monitoring
         // Fans monitor only: whether this sensor was reading > 0 RPM at discovery time; never saved
         [JsonIgnore]
         internal bool IsSpinning { get; set; }
+
+        private bool _dismissed { get; set; } = false;
+
+        // Devices monitor only: set true when the user chooses "Never for this device" on the first-connect prompt
+        [JsonPropertyName("Dismissed")]
+        public bool Dismissed
+        {
+            get
+            {
+                return _dismissed;
+            }
+            set
+            {
+                if (_dismissed == value)
+                {
+                    return;
+                }
+
+                _dismissed = value;
+
+                NotifyPropertyChanged("Dismissed");
+            }
+        }
     }
 
     public class MetricConfig : INotifyPropertyChanged, ICloneable

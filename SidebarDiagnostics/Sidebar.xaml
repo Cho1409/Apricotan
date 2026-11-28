@@ -242,6 +242,74 @@
                                                 </StackPanel>
                                             </DataTemplate>
 
+                                            <DataTemplate DataType="{x:Type monitor:DeviceMonitor}">
+                                                <StackPanel Style="{StaticResource MonitorPanel}">
+                                                    <ItemsControl ItemsSource="{Binding Path=Metrics, Mode=OneWay}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate DataType="{x:Type monitor:DeviceMetric}">
+                                                                <StackPanel Style="{StaticResource VerticalPanel}"
+                                                                            Visibility="{Binding Path=IsVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                                                                            Opacity="{Binding Path=RowOpacity, Mode=OneWay}">
+                                                                    <DockPanel Style="{StaticResource MetricPanel}">
+                                                                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Path=KindGlyph, Mode=OneWay}"
+                                                                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                                                       VerticalAlignment="Center"
+                                                                                       Margin="0,0,5,0">
+                                                                                <TextBlock.Style>
+                                                                                    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource DataText}">
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding Path=IsAlert, Mode=OneWay}" Value="True">
+                                                                                                <Setter Property="Foreground" Value="{Binding Path=AlertColor, Mode=OneWay}" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </TextBlock.Style>
+                                                                            </TextBlock>
+                                                                            <TextBlock Text="{Binding Path=Label, Mode=OneWay}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource MetricLabel}" />
+                                                                        </StackPanel>
+                                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <StackPanel.Style>
+                                                                                <Style TargetType="{x:Type StackPanel}">
+                                                                                    <Setter Property="DockPanel.Dock" Value="Left" />
+                                                                                    <Style.Triggers>
+                                                                                        <DataTrigger Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=TextAlign, Mode=OneWay}" Value="Right">
+                                                                                            <Setter Property="DockPanel.Dock" Value="Right" />
+                                                                                        </DataTrigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </StackPanel.Style>
+                                                                            <TextBlock Text="&#xE945;"
+                                                                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                                                       VerticalAlignment="Center"
+                                                                                       Margin="0,0,2,0"
+                                                                                       Visibility="{Binding Path=IsCharging, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                                                                <TextBlock.Style>
+                                                                                    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource DataText}">
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding Path=IsAlert, Mode=OneWay}" Value="True">
+                                                                                                <Setter Property="Foreground" Value="{Binding Path=AlertColor, Mode=OneWay}" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </TextBlock.Style>
+                                                                            </TextBlock>
+                                                                            <TextBlock Text="{Binding Path=Text, Mode=OneWay}" TextWrapping="NoWrap" Style="{StaticResource MetricValue}" />
+                                                                        </StackPanel>
+                                                                    </DockPanel>
+                                                                    <ProgressBar Value="{Binding Path=nValue, Mode=OneWay}" Style="{StaticResource AccentBar}" />
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <StackPanel Style="{StaticResource VerticalPanel}" />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </DataTemplate>
+
                                             <DataTemplate DataType="{x:Type monitor:DriveMonitor}">
                                                 <StackPanel Style="{StaticResource MonitorPanel}">
                                                     <ContentControl>

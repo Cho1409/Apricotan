@@ -128,6 +128,26 @@ namespace SidebarDiagnostics
             ScheduleAutoFit();
         }
 
+        // Updates the Devices monitor panel in-place without reopening LibreHardwareMonitor
+        // or doing a full sidebar reload; falls back to ContentReload if needed.
+        public void RefreshDevicesPanel()
+        {
+            if (!Ready)
+            {
+                return;
+            }
+
+            if (Model?.MonitorManager != null)
+            {
+                Model.MonitorManager.RefreshDevicesPanel(Framework.Settings.Instance.MonitorConfig);
+                ScheduleAutoFit();
+            }
+            else
+            {
+                ContentReload();
+            }
+        }
+
         // While a fullscreen app (game, video) is on this screen, stop polling sensors
         // and rendering updates entirely so the sidebar costs no CPU or GPU time.
         protected override void OnFullScreenAppChanged(bool active)
@@ -256,7 +276,7 @@ namespace SidebarDiagnostics
         {
             Ready = false;
 
-            Devices.AddHook(this);
+            Windows.Devices.AddHook(this);
 
             DisableAeroPeek();
 
@@ -657,7 +677,7 @@ namespace SidebarDiagnostics
 
             ClearAppBar();
 
-            Devices.RemoveHook(this);
+            Windows.Devices.RemoveHook(this);
             ShowDesktop.RemoveHook();
             Hotkey.Dispose();
         }

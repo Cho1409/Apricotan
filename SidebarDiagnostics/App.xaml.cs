@@ -95,6 +95,9 @@ namespace SidebarDiagnostics
         {
             _updateLoopRunning = false;
 
+            SidebarDiagnostics.Devices.DevicePromptHost.Instance.Stop();
+            SidebarDiagnostics.Devices.DeviceBatteryService.Instance.Stop();
+
             // a second instance shuts down in OnStartup before the tray icon exists
             TrayIcon?.Dispose();
 
@@ -121,6 +124,9 @@ namespace SidebarDiagnostics
 
             RefreshIcon();
             RefreshFpsOverlay();
+
+            SidebarDiagnostics.Devices.DevicePromptHost.Instance.Start();
+            SidebarDiagnostics.Devices.DeviceBatteryService.Instance.Start();
         }
 
         public static void RefreshIcon()

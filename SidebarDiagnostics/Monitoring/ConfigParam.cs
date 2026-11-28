@@ -178,6 +178,15 @@ namespace SidebarDiagnostics.Monitoring
                     case ParamKey.ShowFanControl:
                         return Resources.SettingsShowFanControl;
 
+                    case ParamKey.DeviceAskOnConnect:
+                        return Resources.SettingsDeviceAskOnConnect;
+
+                    case ParamKey.DeviceLowBatteryAlert:
+                        return Resources.SettingsDeviceLowBatteryAlert;
+
+                    case ParamKey.DeviceHideDisconnected:
+                        return Resources.SettingsDeviceHideDisconnected;
+
                     default:
                         return "Unknown";
                 }
@@ -256,6 +265,15 @@ namespace SidebarDiagnostics.Monitoring
 
                     case ParamKey.ShowFanControl:
                         return Resources.SettingsShowFanControlTooltip;
+
+                    case ParamKey.DeviceAskOnConnect:
+                        return Resources.SettingsDeviceAskOnConnectTooltip;
+
+                    case ParamKey.DeviceLowBatteryAlert:
+                        return Resources.SettingsDeviceLowBatteryAlertTooltip;
+
+                    case ParamKey.DeviceHideDisconnected:
+                        return Resources.SettingsDeviceHideDisconnectedTooltip;
 
                     default:
                         return "Unknown";
@@ -448,6 +466,30 @@ namespace SidebarDiagnostics.Monitoring
                     return new ConfigParam() { Key = ParamKey.ShowFanControl, Value = false };
                 }
             }
+
+            public static ConfigParam DeviceAskOnConnect
+            {
+                get
+                {
+                    return new ConfigParam() { Key = ParamKey.DeviceAskOnConnect, Value = true };
+                }
+            }
+
+            public static ConfigParam DeviceLowBatteryAlert
+            {
+                get
+                {
+                    return new ConfigParam() { Key = ParamKey.DeviceLowBatteryAlert, Value = 20 };
+                }
+            }
+
+            public static ConfigParam DeviceHideDisconnected
+            {
+                get
+                {
+                    return new ConfigParam() { Key = ParamKey.DeviceHideDisconnected, Value = true };
+                }
+            }
         }
     }
 
@@ -511,7 +553,10 @@ namespace SidebarDiagnostics.Monitoring
         ShowSignInButton,
         ShowProviderIcon,
         HideStoppedFans,
-        ShowFanControl
+        ShowFanControl,
+        DeviceAskOnConnect,
+        DeviceLowBatteryAlert,
+        DeviceHideDisconnected
     }
 
     public enum DataType : byte

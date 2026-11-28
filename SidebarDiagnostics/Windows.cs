@@ -722,8 +722,13 @@ namespace SidebarDiagnostics.Windows
             {
                 switch (wParam.ToInt32())
                 {
+                    case WM_DEVICECHANGE_EVENT.DBT_DEVNODES_CHANGED:
+                        SidebarDiagnostics.Devices.DeviceBatteryService.Instance.NotifyDeviceChanged();
+                        break;
+
                     case WM_DEVICECHANGE_EVENT.DBT_DEVICEARRIVAL:
                     case WM_DEVICECHANGE_EVENT.DBT_DEVICEREMOVECOMPLETE:
+                        SidebarDiagnostics.Devices.DeviceBatteryService.Instance.NotifyDeviceChanged();
 
                         if (_cancelRestart != null)
                         {

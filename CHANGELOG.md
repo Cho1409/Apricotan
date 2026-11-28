@@ -2,6 +2,11 @@
 
 This file is the source for GitHub release notes. Keep it updated as changes land; each version section becomes the release body when that version ships.
 
+## 4.5.9 (released 2026-11-29)
+
+- **New Devices monitor:** shows the battery level of Bluetooth and wireless devices such as game controllers (Xbox, PlayStation and others), headphones, mice and keyboards. When a device with a battery connects for the first time, SideMon asks whether to show it. Off by default; low-battery alert included.
+- Background opacity can now go down to 0.00 for a fully transparent background (text and readings stay visible; with Acrylic only the blur remains).
+
 ## 4.5.8 (released 2026-11-27)
 
 - **Faster tray menu and Settings:** sensor updates no longer crowd out mouse and keyboard input, and Settings no longer re-scans hardware every time it opens or after Apply.

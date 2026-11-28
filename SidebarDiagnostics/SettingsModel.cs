@@ -449,6 +449,65 @@ namespace SidebarDiagnostics.Models
         private static ObservableCollection<HardwareConfig> BuildMergedHardwareCollection(MonitorConfig record, HardwareConfig[] discovered, HardwareConfig[] saved)
         {
             HardwareConfig[] _saved = saved ?? Array.Empty<HardwareConfig>();
+
+            if (record.Type == MonitorType.Devices)
+            {
+                Dictionary<string, HardwareConfig> discoveredById = new Dictionary<string, HardwareConfig>(StringComparer.OrdinalIgnoreCase);
+                foreach (HardwareConfig hw in discovered ?? Array.Empty<HardwareConfig>())
+                {
+                    if (hw != null && !string.IsNullOrEmpty(hw.ID) && !discoveredById.ContainsKey(hw.ID))
+                    {
+                        discoveredById[hw.ID] = hw;
+                    }
+                }
+
+                var mergedList = new List<HardwareConfig>();
+                var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (HardwareConfig cfg in _saved)
+                {
+                    if (cfg == null || string.IsNullOrEmpty(cfg.ID) || !seenIds.Add(cfg.ID))
+                    {
+                        continue;
+                    }
+
+                    if (discoveredById.TryGetValue(cfg.ID, out HardwareConfig live))
+                    {
+                        cfg.ActualName = live.ActualName;
+                        cfg.Status = live.Status;
+                    }
+                    else
+                    {
+                        cfg.Status = Resources.DeviceDisconnected;
+                    }
+
+                    if (string.IsNullOrEmpty(cfg.Name))
+                    {
+                        cfg.Name = cfg.ActualName;
+                    }
+
+                    mergedList.Add(cfg);
+                }
+
+                foreach (HardwareConfig hw in discoveredById.Values)
+                {
+                    if (!seenIds.Add(hw.ID))
+                    {
+                        continue;
+                    }
+
+                    if (string.IsNullOrEmpty(hw.Name))
+                    {
+                        hw.Name = hw.ActualName;
+                    }
+
+                    mergedList.Add(hw);
+                }
+
+                return new ObservableCollection<HardwareConfig>(
+                    mergedList.OrderByDescending(h => h.Order).ThenBy(h => h.Name, StringComparer.CurrentCultureIgnoreCase));
+            }
+
             return new ObservableCollection<HardwareConfig>(
                 from hw in discovered
                 join config in _saved on hw.ID equals config.ID into merged
@@ -575,6 +634,11 @@ namespace SidebarDiagnostics.Models
                 {
                     _fansHardwareTouched = true;
                     _fansNeedsFirstEnableDefaults = false;
+                }
+
+                if (string.Equals(e.PropertyName, "Enabled", StringComparison.Ordinal) && _hw.Enabled && _hw.Dismissed)
+                {
+                    _hw.Dismissed = false;
                 }
             }
             else if (sender is MonitorConfig _mc && _mc.Type == MonitorType.Fans && string.Equals(e.PropertyName, "Enabled", StringComparison.Ordinal) && _mc.Enabled && _fansNeedsFirstEnableDefaults)
