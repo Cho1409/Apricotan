@@ -1,10 +1,21 @@
 <h1><img src="icon.png" width="48" height="48" align="top" /> SideMon</h1>
 
-**Free Windows 11 / 10 sidebar that shows your AI coding quota (Claude Code, OpenAI Codex, Gemini / Antigravity, GitHub Copilot, Cursor, Grok, OpenCode Go) next to your CPU, GPU, RAM, network and drive stats.**
+<img src="docs/sidebar.gif" width="170" align="right" alt="SideMon sidebar showing CPU, GPU, fans, battery devices, network and Claude Code / Gemini usage limits" />
 
-SideMon docks to the edge of your screen like a desktop widget. One glance tells you how much of your Claude Code 5-hour limit is left, when your weekly Codex quota resets, and how hot your GPU is, without opening a terminal, a browser tab or Task Manager. It is free and open source, with no account, no ads and no telemetry.
+**See your Claude Code, Codex, Gemini and Copilot limits on your desktop, before you hit them.**
 
-[**Download the latest installer**](https://github.com/konguspng/sidemon/releases/latest), run it, done. The .NET runtime is bundled.
+SideMon is a free, open-source sidebar for Windows 11 and 10. It docks to the edge of your screen and shows how much of your AI coding quota is left and when it resets, right next to your CPU, GPU, RAM, fans, network, drives and the battery of your controllers and headphones. No terminal, no browser tab, no Task Manager.
+
+* **AI quotas at a glance:** Claude Code, OpenAI Codex, Gemini / Antigravity, GitHub Copilot, Cursor, Grok and OpenCode Go, each with a bar and a reset countdown.
+* **Hardware monitor:** clocks, temperatures, load, power, VRAM, fan speeds, network and drives.
+* **Device batteries:** Xbox and PlayStation controllers, Bluetooth headphones, mice and keyboards.
+* **Free, no account, no ads, no telemetry.**
+
+[**Download the latest installer**](https://github.com/konguspng/sidemon/releases/latest), run it, done. The .NET runtime is bundled. Or with winget: `winget install konguspng.SideMon` *(once the winget listing is approved)*.
+
+If SideMon saves you from a surprise rate limit, a star helps other people find it.
+
+<br clear="right" />
 
 ## AI usage monitor
 
