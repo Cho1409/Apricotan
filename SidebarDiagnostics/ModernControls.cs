@@ -365,6 +365,66 @@ namespace SidebarDiagnostics
     }
 
     // Selects between the untouched Classic DataTemplate and the new Modern DataTemplate.
+    // AI quota row: label | bar | reset countdown on one line, like the website mockup.
+    // The label and countdown take only the width they need, so the bar gets all the rest.
+    // If the sidebar is too narrow for a useful bar (< MinBarWidth), the bar moves to its own
+    // full-width line under the label and countdown instead of shrinking to a stub.
+    // Children order: [0] label, [1] bar, [2] reset text.
+    public sealed class QuotaRowPanel : Panel
+    {
+        public double Gap { get; set; } = 6;
+        public double MinBarWidth { get; set; } = 64;
+        public double MaxLabelWidth { get; set; } = 56;
+        public double BarRowGap { get; set; } = 2;
+
+        private bool _stacked;
+
+        protected override Size MeasureOverride(Size available)
+        {
+            if (InternalChildren.Count < 3) return new Size(0, 0);
+            UIElement label = InternalChildren[0], bar = InternalChildren[1], reset = InternalChildren[2];
+            double width = double.IsInfinity(available.Width) ? 200 : available.Width;
+
+            label.Measure(new Size(MaxLabelWidth, double.PositiveInfinity));
+            reset.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double lw = Math.Min(label.DesiredSize.Width, MaxLabelWidth);
+            double rw = reset.DesiredSize.Width;
+            double textH = Math.Max(label.DesiredSize.Height, reset.DesiredSize.Height);
+
+            double inline = width - lw - rw - Gap * 2;
+            _stacked = inline < MinBarWidth;
+            bar.Measure(new Size(_stacked ? width : Math.Max(0, inline), double.PositiveInfinity));
+            double h = _stacked ? textH + BarRowGap + bar.DesiredSize.Height + 1 : Math.Max(textH, bar.DesiredSize.Height);
+            return new Size(width, h);
+        }
+
+        protected override Size ArrangeOverride(Size final)
+        {
+            if (InternalChildren.Count < 3) return final;
+            UIElement label = InternalChildren[0], bar = InternalChildren[1], reset = InternalChildren[2];
+            double lw = Math.Min(label.DesiredSize.Width, MaxLabelWidth);
+            double rw = reset.DesiredSize.Width;
+            double textH = Math.Max(label.DesiredSize.Height, reset.DesiredSize.Height);
+            double bh = bar.DesiredSize.Height;
+
+            if (_stacked)
+            {
+                label.Arrange(new Rect(0, 0, Math.Max(0, final.Width - rw - Gap), textH));
+                reset.Arrange(new Rect(Math.Max(0, final.Width - rw), 0, rw, textH));
+                bar.Arrange(new Rect(0, textH + BarRowGap, final.Width, bh));
+            }
+            else
+            {
+                double rowH = final.Height;
+                label.Arrange(new Rect(0, 0, lw, rowH));
+                double bx = lw + Gap, bw = Math.Max(0, final.Width - lw - rw - Gap * 2);
+                bar.Arrange(new Rect(bx, (rowH - bh) / 2, bw, bh));
+                reset.Arrange(new Rect(final.Width - rw, 0, rw, rowH));
+            }
+            return final;
+        }
+    }
+
     public sealed class SidebarThemeTemplateSelector : DataTemplateSelector
     {
         public DataTemplate ClassicTemplate { get; set; }

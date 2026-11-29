@@ -580,36 +580,29 @@
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate DataType="{x:Type monitor:UsageMetric}">
                                                             <StackPanel Orientation="Vertical" Opacity="{Binding Path=RowOpacity, Mode=OneWay}">
-                                                                <Grid Margin="25,0,0,0"
+                                                                <local:QuotaRowPanel Margin="25,0,0,0"
                                                                       MinHeight="13.5"
                                                                       Visibility="{Binding Path=HasUsageValue, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                                                                    <Grid.ColumnDefinitions>
-                                                                        <ColumnDefinition Width="48" />
-                                                                        <ColumnDefinition Width="6" />
-                                                                        <ColumnDefinition Width="*" />
-                                                                        <ColumnDefinition Width="6" />
-                                                                        <ColumnDefinition Width="54" />
-                                                                    </Grid.ColumnDefinitions>
-                                                                    <TextBlock Grid.Column="0"
+                                                                    <TextBlock
                                                                                Text="{Binding Path=Label, Mode=OneWay}"
                                                                                Style="{StaticResource ModernSubDimText}"
                                                                                TextWrapping="NoWrap"
                                                                                TextTrimming="CharacterEllipsis" />
-                                                                    <local:ModernBar Grid.Column="2"
+                                                                    <local:ModernBar
                                                                                      BarHeight="4"
                                                                                      VerticalAlignment="Center"
                                                                                      Value="{Binding Path=BarPercent, Mode=OneWay}"
                                                                                      AlertThreshold="{Binding Path=AlertThreshold, Mode=OneWay}"
                                                                                      TrackBrush="{Binding Source={x:Static frame:Settings.Instance}, Path=ModernBarTrackBrush, Mode=OneWay}"
                                                                                      AccentBrush="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentColor, Mode=OneWay}" />
-                                                                    <TextBlock Grid.Column="4"
+                                                                    <TextBlock
                                                                                Text="{Binding Path=ShortResetText, Mode=OneWay}"
                                                                                Style="{StaticResource ModernSubDimText}"
                                                                                HorizontalAlignment="Right"
                                                                                TextAlignment="Right"
                                                                                Typography.NumeralAlignment="Tabular"
                                                                                TextWrapping="NoWrap" />
-                                                                </Grid>
+                                                                </local:QuotaRowPanel>
 
                                                                 <TextBlock Text="{Binding Path=StaleNoteText, Mode=OneWay}"
                                                                            Margin="25,0,0,1"
