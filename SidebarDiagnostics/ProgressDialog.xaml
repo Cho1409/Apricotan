@@ -8,13 +8,15 @@
         ResizeMode="NoResize"
         WindowStyle="ToolWindow"
         ShowInTaskbar="False"
-        Topmost="True">
+        Topmost="True"
+        Background="{DynamicResource WindowBg}"
+        Foreground="{DynamicResource TextPrimary}">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock x:Name="MessageText" Grid.Row="0" Text="Working..." TextWrapping="Wrap" Margin="0,0,0,12" />
-        <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="6" />
+        <TextBlock x:Name="MessageText" Grid.Row="0" Text="Working..." Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" Margin="0,0,0,12" />
+        <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="6" Foreground="{DynamicResource Accent}" Background="{DynamicResource BusyProgressTrack}" BorderThickness="0" />
     </Grid>
 </Window>

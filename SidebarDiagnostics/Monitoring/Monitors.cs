@@ -35,6 +35,8 @@ namespace SidebarDiagnostics.Monitoring
 
         iMetric HeadlineMetric { get; }
 
+        bool HasVisibleContent { get; }
+
         void Update();
     }
 
@@ -72,12 +74,16 @@ namespace SidebarDiagnostics.Monitoring
             {
                 if (disposing)
                 {
-                    foreach (iMetric _metric in Metrics)
+                    if (_metrics != null)
                     {
-                        _metric.Dispose();
+                        foreach (iMetric _metric in _metrics)
+                        {
+                            _metric?.Dispose();
+                        }
                     }
 
                     _metrics = null;
+                    VisibleContentChanged = null;
                 }
 
                 _disposed = true;
@@ -91,27 +97,115 @@ namespace SidebarDiagnostics.Monitoring
 
         public virtual void Update()
         {
-            foreach (iMetric _metric in Metrics)
+            iMetric[] metrics = Metrics;
+            if (metrics != null)
             {
-                _metric.Update();
+                for (int i = 0; i < metrics.Length; i++)
+                {
+                    metrics[i]?.Update();
+                }
             }
+
+            RefreshHasVisibleContent();
         }
 
         public void NotifyPropertyChanged(string propertyName)
         {
-            if (PropertyChanged == null)
+            PropertyChangedEventHandler handler = PropertyChanged;
+            if (handler == null)
             {
                 return;
             }
 
-            UiNotify.Post(this, propertyName, () =>
-            {
-                var _h = PropertyChanged;
-                if (_h != null) _h(this, new PropertyChangedEventArgs(propertyName));
-            });
+            UiNotify.PostPropertyChanged(this, handler, propertyName);
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
+
+        public event EventHandler VisibleContentChanged;
+
+        private bool _hasVisibleContent;
+
+        public bool HasVisibleContent
+        {
+            get
+            {
+                return _hasVisibleContent;
+            }
+            protected set
+            {
+                if (_hasVisibleContent == value)
+                {
+                    return;
+                }
+
+                _hasVisibleContent = value;
+
+                NotifyPropertyChanged("HasVisibleContent");
+                VisibleContentChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        private bool _showGroupSeparator;
+
+        public bool ShowGroupSeparator
+        {
+            get
+            {
+                return _showGroupSeparator;
+            }
+            internal set
+            {
+                if (_showGroupSeparator == value)
+                {
+                    return;
+                }
+
+                _showGroupSeparator = value;
+                NotifyPropertyChanged("ShowGroupSeparator");
+            }
+        }
+
+        protected virtual bool ComputeHasVisibleContent()
+        {
+            iMetric[] metrics = _metrics;
+            if (metrics == null || metrics.Length == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < metrics.Length; i++)
+            {
+                if (metrics[i] != null && metrics[i].IsVisible)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void RefreshHasVisibleContent()
+        {
+            HasVisibleContent = ComputeHasVisibleContent();
+        }
+
+        public void RefreshAlertAppearance()
+        {
+            iMetric[] metrics = _metrics;
+            if (metrics == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < metrics.Length; i++)
+            {
+                if (metrics[i] is BaseMetric bm)
+                {
+                    bm.RefreshAlertAppearance();
+                }
+            }
+        }
 
         private string _id { get; set; }
 
@@ -187,6 +281,7 @@ namespace SidebarDiagnostics.Monitoring
             {
                 _metrics = value;
 
+                RefreshHasVisibleContent();
                 NotifyPropertyChanged("Metrics");
                 NotifyPropertyChanged("ModernMetrics");
             }

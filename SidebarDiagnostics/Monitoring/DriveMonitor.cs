@@ -9,6 +9,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -19,9 +20,10 @@ using SidebarDiagnostics.Framework;
 
 namespace SidebarDiagnostics.Monitoring
 {
-    // Drive space comes from DriveInfo (cheap, admin-independent, immune to broken
-    // perf-counter registries). Read/write throughput still needs LogicalDisk counters;
-    // if those are unavailable the IO metrics are silently skipped instead of erroring.
+    // Drive space comes from GetDiskFreeSpaceExW (zero-allocation, admin-independent, immune
+    // to broken perf-counter registries). Read/write throughput uses IOCTL_DISK_PERFORMANCE on
+    // a lightweight metadata handle (zero-allocation, non-elevated), falling back to LogicalDisk
+    // PerformanceCounters only if a volume rejects IOCTL_DISK_PERFORMANCE.
     public class DriveMonitor : BaseMonitor
     {
         private const string CATEGORYNAME = "LogicalDisk";
@@ -29,9 +31,71 @@ namespace SidebarDiagnostics.Monitoring
         private const string BYTESREADPERSECOND = "Disk Read Bytes/sec";
         private const string BYTESWRITEPERSECOND = "Disk Write Bytes/sec";
 
+        private const uint FILE_SHARE_READ = 0x00000001u;
+        private const uint FILE_SHARE_WRITE = 0x00000002u;
+        private const uint OPEN_EXISTING = 3u;
+        private const uint IOCTL_DISK_PERFORMANCE = 0x00070020u;
+        private static readonly IntPtr INVALID_HANDLE_VALUE = new IntPtr(-1);
+        private static readonly long SpacePollIntervalTicks = Stopwatch.Frequency * 5L;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DISK_PERFORMANCE
+        {
+            public long BytesRead;
+            public long BytesWritten;
+            public long ReadTime;
+            public long WriteTime;
+            public long IdleTime;
+            public uint ReadCount;
+            public uint WriteCount;
+            public uint QueueDepth;
+            public uint SplitCount;
+            public long QueryTime;
+            public uint StorageDeviceNumber;
+            public ulong StorageManagerName0;
+            public ulong StorageManagerName1;
+        }
+
+        private static readonly uint DiskPerfSize = (uint)Marshal.SizeOf<DISK_PERFORMANCE>();
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr CreateFileW(
+            string lpFileName,
+            uint dwDesiredAccess,
+            uint dwShareMode,
+            IntPtr lpSecurityAttributes,
+            uint dwCreationDisposition,
+            uint dwFlagsAndAttributes,
+            IntPtr hTemplateFile);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool DeviceIoControl(
+            IntPtr hDevice,
+            uint dwIoControlCode,
+            IntPtr lpInBuffer,
+            uint nInBufferSize,
+            out DISK_PERFORMANCE lpOutBuffer,
+            uint nOutBufferSize,
+            out uint lpBytesReturned,
+            IntPtr lpOverlapped);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetDiskFreeSpaceExW(
+            string lpDirectoryName,
+            out ulong lpFreeBytesAvailableToCaller,
+            out ulong lpTotalNumberOfBytes,
+            out ulong lpTotalNumberOfFreeBytes);
+
         public DriveMonitor(string id, string name, MetricConfig[] metrics, bool roundAll = false, double usedSpaceAlert = 0) : base(id, name, true)
         {
             _loadEnabled = metrics.IsEnabled(MetricKey.DriveLoad);
+            _rootPath = string.IsNullOrEmpty(id) ? null : (id.EndsWith("\\", StringComparison.Ordinal) ? id : id + "\\");
 
             bool _loadBarEnabled = metrics.IsEnabled(MetricKey.DriveLoadBar);
             bool _usedEnabled = metrics.IsEnabled(MetricKey.DriveUsed);
@@ -79,25 +143,48 @@ namespace SidebarDiagnostics.Monitoring
 
             if (_readEnabled || _writeEnabled)
             {
-                try
+                if (TryOpenDiskPerformance(id, out IntPtr handle, out DISK_PERFORMANCE initial))
                 {
+                    _diskHandle = handle;
+                    _lastBytesRead = initial.BytesRead;
+                    _lastBytesWritten = initial.BytesWritten;
+                    _lastIoTimestamp = Stopwatch.GetTimestamp();
+
                     if (_readEnabled)
                     {
-                        _metrics.Add(new PCMetric(new PerformanceCounter(CATEGORYNAME, BYTESREADPERSECOND, id), MetricKey.DriveRead, DataType.kBps, null, roundAll, 0, BytesPerSecondConverter.Instance));
+                        _ioReadMetric = new BaseMetric(MetricKey.DriveRead, DataType.kBps, null, roundAll, 0, BytesPerSecondConverter.Instance);
+                        _metrics.Add(_ioReadMetric);
                     }
 
                     if (_writeEnabled)
                     {
-                        _metrics.Add(new PCMetric(new PerformanceCounter(CATEGORYNAME, BYTESWRITEPERSECOND, id), MetricKey.DriveWrite, DataType.kBps, null, roundAll, 0, BytesPerSecondConverter.Instance));
+                        _ioWriteMetric = new BaseMetric(MetricKey.DriveWrite, DataType.kBps, null, roundAll, 0, BytesPerSecondConverter.Instance);
+                        _metrics.Add(_ioWriteMetric);
                     }
                 }
-                catch (Exception e)
+                else
                 {
-                    SidebarDiagnostics.Utilities.ErrorLog.Write(e);
+                    try
+                    {
+                        if (_readEnabled)
+                        {
+                            _metrics.Add(new PCMetric(new PerformanceCounter(CATEGORYNAME, BYTESREADPERSECOND, id), MetricKey.DriveRead, DataType.kBps, null, roundAll, 0, BytesPerSecondConverter.Instance));
+                        }
+
+                        if (_writeEnabled)
+                        {
+                            _metrics.Add(new PCMetric(new PerformanceCounter(CATEGORYNAME, BYTESWRITEPERSECOND, id), MetricKey.DriveWrite, DataType.kBps, null, roundAll, 0, BytesPerSecondConverter.Instance));
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        SidebarDiagnostics.Utilities.ErrorLog.Write(e);
+                    }
                 }
             }
 
             Metrics = _metrics.ToArray();
+            CacheExtraMetrics();
         }
 
         public DriveMonitor(string id, string name, iMetric loadMetric, iMetric[] extraMetrics = null, State status = State.LoadBarStacked)
@@ -112,6 +199,63 @@ namespace SidebarDiagnostics.Monitoring
             if (loadMetric != null) list.Add(loadMetric);
             if (extraMetrics != null) list.AddRange(extraMetrics);
             Metrics = list.ToArray();
+            CacheExtraMetrics();
+        }
+
+        private void CacheExtraMetrics()
+        {
+            iMetric[] metrics = Metrics;
+            if (metrics == null || metrics.Length == 0)
+            {
+                _nonLoadMetrics = Array.Empty<iMetric>();
+                return;
+            }
+
+            List<iMetric> list = null;
+            for (int i = 0; i < metrics.Length; i++)
+            {
+                if (metrics[i] != null && metrics[i].Key != MetricKey.DriveLoad)
+                {
+                    if (list == null) list = new List<iMetric>(metrics.Length);
+                    list.Add(metrics[i]);
+                }
+            }
+
+            _nonLoadMetrics = list != null ? list.ToArray() : Array.Empty<iMetric>();
+        }
+
+        private static bool TryOpenDiskPerformance(string driveId, out IntPtr handle, out DISK_PERFORMANCE initial)
+        {
+            handle = IntPtr.Zero;
+            initial = default;
+
+            if (string.IsNullOrEmpty(driveId))
+            {
+                return false;
+            }
+
+            IntPtr h = CreateFileW(
+                @"\\.\" + driveId,
+                0u,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                IntPtr.Zero,
+                OPEN_EXISTING,
+                0u,
+                IntPtr.Zero);
+
+            if (h == IntPtr.Zero || h == INVALID_HANDLE_VALUE)
+            {
+                return false;
+            }
+
+            if (DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0u, out initial, DiskPerfSize, out _, IntPtr.Zero))
+            {
+                handle = h;
+                return true;
+            }
+
+            CloseHandle(h);
+            return false;
         }
 
         public new void Dispose()
@@ -126,11 +270,20 @@ namespace SidebarDiagnostics.Monitoring
 
             if (!_disposed)
             {
+                IntPtr handle = _diskHandle;
+                _diskHandle = IntPtr.Zero;
+                if (handle != IntPtr.Zero && handle != INVALID_HANDLE_VALUE)
+                {
+                    CloseHandle(handle);
+                }
+
                 if (disposing)
                 {
                     _loadMetric = null;
                     _usedMetric = null;
                     _freeMetric = null;
+                    _ioReadMetric = null;
+                    _ioWriteMetric = null;
                 }
 
                 _disposed = true;
@@ -173,42 +326,62 @@ namespace SidebarDiagnostics.Monitoring
 
         public override void Update()
         {
-            if (_spaceEnabled)
+            long nowTicks = Stopwatch.GetTimestamp();
+
+            if (_spaceEnabled && _rootPath != null && (_lastSpacePollTicks == 0 || (nowTicks - _lastSpacePollTicks) >= SpacePollIntervalTicks))
             {
-                try
+                _lastSpacePollTicks = nowTicks;
+
+                if (GetDiskFreeSpaceExW(_rootPath, out _, out ulong totalBytes, out ulong freeBytes))
                 {
-                    DriveInfo _drive = new DriveInfo(ID);
+                    double _totalGB = totalBytes / 1073741824d;
+                    double _freeGB = freeBytes / 1073741824d;
+                    double _usedGB = _totalGB - _freeGB;
+                    double _usedPercent = _totalGB > 0d ? _usedGB / _totalGB * 100d : 0d;
 
-                    if (_drive.IsReady)
+                    if (LoadMetric != null)
                     {
-                        double _totalGB = _drive.TotalSize / 1073741824d;
-                        double _freeGB = _drive.TotalFreeSpace / 1073741824d;
-                        double _usedGB = _totalGB - _freeGB;
-                        double _usedPercent = _totalGB > 0d ? _usedGB / _totalGB * 100d : 0d;
+                        LoadMetric.Update(_usedPercent);
+                    }
 
-                        if (LoadMetric != null)
-                        {
-                            LoadMetric.Update(_usedPercent);
-                        }
+                    if (UsedMetric != null)
+                    {
+                        UsedMetric.Update(_usedGB);
+                    }
 
-                        if (UsedMetric != null)
-                        {
-                            UsedMetric.Update(_usedGB);
-                        }
-
-                        if (FreeMetric != null)
-                        {
-                            FreeMetric.Update(_freeGB);
-                        }
+                    if (FreeMetric != null)
+                    {
+                        FreeMetric.Update(_freeGB);
                     }
                 }
-                catch (IOException)
+            }
+
+            if (_diskHandle != IntPtr.Zero && (_ioReadMetric != null || _ioWriteMetric != null))
+            {
+                if (DeviceIoControl(_diskHandle, IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0u, out DISK_PERFORMANCE perf, DiskPerfSize, out _, IntPtr.Zero))
                 {
-                    return;
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    return;
+                    if (_lastIoTimestamp > 0)
+                    {
+                        double seconds = (nowTicks - _lastIoTimestamp) / (double)Stopwatch.Frequency;
+                        if (seconds > 0d)
+                        {
+                            if (_ioReadMetric != null)
+                            {
+                                double readBytes = Math.Max(0L, perf.BytesRead - _lastBytesRead);
+                                _ioReadMetric.Update(readBytes / seconds);
+                            }
+
+                            if (_ioWriteMetric != null)
+                            {
+                                double writeBytes = Math.Max(0L, perf.BytesWritten - _lastBytesWritten);
+                                _ioWriteMetric.Update(writeBytes / seconds);
+                            }
+                        }
+                    }
+
+                    _lastBytesRead = perf.BytesRead;
+                    _lastBytesWritten = perf.BytesWritten;
+                    _lastIoTimestamp = nowTicks;
                 }
             }
 
@@ -283,14 +456,7 @@ namespace SidebarDiagnostics.Monitoring
         {
             get
             {
-                if (_loadEnabled)
-                {
-                    return Metrics;
-                }
-                else
-                {
-                    return Metrics.Where(m => m.Key != MetricKey.DriveLoad).ToArray();
-                }
+                return _loadEnabled ? Metrics : (_nonLoadMetrics ?? Array.Empty<iMetric>());
             }
         }
 
@@ -298,7 +464,7 @@ namespace SidebarDiagnostics.Monitoring
         {
             get
             {
-                return Metrics.Where(m => m.Key != MetricKey.DriveLoad).ToArray();
+                return _nonLoadMetrics ?? Array.Empty<iMetric>();
             }
         }
 
@@ -307,6 +473,24 @@ namespace SidebarDiagnostics.Monitoring
         private bool _loadEnabled { get; set; }
 
         private bool _spaceEnabled { get; set; }
+
+        private readonly string _rootPath;
+
+        private long _lastSpacePollTicks;
+
+        private IntPtr _diskHandle;
+
+        private long _lastBytesRead;
+
+        private long _lastBytesWritten;
+
+        private long _lastIoTimestamp;
+
+        private BaseMetric _ioReadMetric;
+
+        private BaseMetric _ioWriteMetric;
+
+        private iMetric[] _nonLoadMetrics;
 
         private bool _disposed { get; set; } = false;
 

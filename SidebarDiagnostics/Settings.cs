@@ -50,7 +50,16 @@ namespace SidebarDiagnostics.Framework
             {
                 if (fileExisted)
                 {
-                    settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), JsonOptions);
+                    string json = File.ReadAllText(path);
+                    settings = JsonSerializer.Deserialize<Settings>(json, JsonOptions);
+                    if (settings != null && !HasJsonProperty(json, "TextShadow"))
+                    {
+                        settings.TextShadow = DefaultTextShadowForStyle(settings.ThemeStyle);
+                    }
+                    if (settings != null && !HasJsonProperty(json, "AccentBarStyle"))
+                    {
+                        settings.AccentBarStyle = settings.ShowAccentBars ? AccentBarStyle.Left : AccentBarStyle.Off;
+                    }
                 }
             }
             catch (Exception e)
@@ -76,6 +85,27 @@ namespace SidebarDiagnostics.Framework
             return settings;
         }
 
+        public static bool DefaultTextShadowForStyle(ThemeStyle style)
+        {
+            return style == ThemeStyle.Transparent;
+        }
+
+        private static bool HasJsonProperty(string json, string propertyName)
+        {
+            try
+            {
+                using (JsonDocument doc = JsonDocument.Parse(json))
+                {
+                    return doc.RootElement.ValueKind == JsonValueKind.Object
+                        && doc.RootElement.TryGetProperty(propertyName, out _);
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public void ApplyNewInstallDefaults()
         {
             SidebarTheme = SidebarTheme.Modern;
@@ -87,6 +117,7 @@ namespace SidebarDiagnostics.Framework
         public void ApplyThemeStylePreset(ThemeStyle style)
         {
             ThemeStyle = style;
+            TextShadow = DefaultTextShadowForStyle(style);
 
             switch (style)
             {
@@ -555,6 +586,50 @@ namespace SidebarDiagnostics.Framework
             }
         }
 
+        private GlassScope _glassScope { get; set; } = GlassScope.WholeSidebar;
+
+        [JsonPropertyName("GlassScope")]
+        public GlassScope GlassScope
+        {
+            get
+            {
+                return _glassScope;
+            }
+            set
+            {
+                if (_glassScope == value)
+                {
+                    return;
+                }
+
+                _glassScope = value;
+
+                NotifyPropertyChanged("GlassScope");
+            }
+        }
+
+        private AppTheme _appTheme { get; set; } = AppTheme.System;
+
+        [JsonPropertyName("AppTheme")]
+        public AppTheme AppTheme
+        {
+            get
+            {
+                return _appTheme;
+            }
+            set
+            {
+                if (_appTheme == value)
+                {
+                    return;
+                }
+
+                _appTheme = value;
+
+                NotifyPropertyChanged("AppTheme");
+            }
+        }
+
         private string _bgColor { get; set; } = "#000000";
 
         public string BGColor
@@ -750,6 +825,30 @@ namespace SidebarDiagnostics.Framework
             }
         }
 
+        private bool _textShadow { get; set; } = false;
+
+        [JsonPropertyName("TextShadow")]
+        public bool TextShadow
+        {
+            get
+            {
+                return _textShadow;
+            }
+            set
+            {
+                if (_textShadow == value)
+                {
+                    return;
+                }
+
+                _textShadow = value;
+
+                NotifyPropertyChanged("TextShadow");
+                NotifyPropertyChanged("TextShadowEffect");
+                NotifyPropertyChanged("ModernTextEffect");
+            }
+        }
+
         private void NotifyModernThemeProperties()
         {
             NotifyPropertyChanged("IsModernTheme");
@@ -757,8 +856,10 @@ namespace SidebarDiagnostics.Framework
             NotifyPropertyChanged("IsModernTransparent");
             NotifyPropertyChanged("ModernCardBackgroundBrush");
             NotifyPropertyChanged("ModernCardBorderBrush");
+            NotifyPropertyChanged("ModernDividerBrush");
             NotifyPropertyChanged("ModernDimForegroundBrush");
             NotifyPropertyChanged("ModernBarTrackBrush");
+            NotifyPropertyChanged("TextShadowEffect");
             NotifyPropertyChanged("ModernTextEffect");
             NotifyPropertyChanged("ModernEdgeBorderBrush");
         }
@@ -800,7 +901,8 @@ namespace SidebarDiagnostics.Framework
                 ShadowDepth = 1d,
                 Direction = 270d,
                 Color = System.Windows.Media.Colors.Black,
-                Opacity = 0.85d
+                Opacity = 0.85d,
+                RenderingBias = System.Windows.Media.Effects.RenderingBias.Quality
             };
             fx.Freeze();
             return fx;
@@ -820,16 +922,58 @@ namespace SidebarDiagnostics.Framework
             }
         }
 
+        private string _cachedOutlineAccentHex;
+        private System.Windows.Media.SolidColorBrush _cachedOutlineAccentBrush;
+
+        private System.Windows.Media.Brush GetModernOutlineBorderBrush()
+        {
+            string hex = string.IsNullOrWhiteSpace(_accentColor) ? "#22D3EE" : _accentColor;
+            if (_cachedOutlineAccentBrush != null && string.Equals(_cachedOutlineAccentHex, hex, StringComparison.Ordinal))
+            {
+                return _cachedOutlineAccentBrush;
+            }
+
+            System.Windows.Media.Color c;
+            try
+            {
+                c = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
+            }
+            catch
+            {
+                c = System.Windows.Media.Color.FromRgb(0x22, 0xD3, 0xEE);
+            }
+
+            byte alpha = (byte)Math.Round(c.A * 0.70d);
+            var brush = CreateFrozenBrush(alpha, c.R, c.G, c.B);
+            _cachedOutlineAccentHex = hex;
+            _cachedOutlineAccentBrush = brush;
+            return brush;
+        }
+
         [JsonIgnore]
         public System.Windows.Media.Brush ModernCardBorderBrush
         {
             get
             {
+                if (_accentBarStyle == AccentBarStyle.Outline)
+                {
+                    return GetModernOutlineBorderBrush();
+                }
+
                 if (!UseCardStyle)
                 {
                     return System.Windows.Media.Brushes.Transparent;
                 }
 
+                return IsModernLight ? _modernLightCardBorder : _modernDarkCardBorder;
+            }
+        }
+
+        [JsonIgnore]
+        public System.Windows.Media.Brush ModernDividerBrush
+        {
+            get
+            {
                 return IsModernLight ? _modernLightCardBorder : _modernDarkCardBorder;
             }
         }
@@ -853,11 +997,20 @@ namespace SidebarDiagnostics.Framework
         }
 
         [JsonIgnore]
+        public System.Windows.Media.Effects.Effect TextShadowEffect
+        {
+            get
+            {
+                return _textShadow ? _modernTransparentShadow : null;
+            }
+        }
+
+        [JsonIgnore]
         public System.Windows.Media.Effects.Effect ModernTextEffect
         {
             get
             {
-                return IsModernTransparent ? _modernTransparentShadow : null;
+                return TextShadowEffect;
             }
         }
 
@@ -997,9 +1150,61 @@ namespace SidebarDiagnostics.Framework
             }
             set
             {
+                bool changed = _showAccentBars != value;
                 _showAccentBars = value;
 
-                NotifyPropertyChanged("ShowAccentBars");
+                if (!value && _accentBarStyle != AccentBarStyle.Off)
+                {
+                    _accentBarStyle = AccentBarStyle.Off;
+                    NotifyPropertyChanged("AccentBarStyle");
+                    NotifyPropertyChanged("ModernCardBorderBrush");
+                }
+                else if (value && _accentBarStyle == AccentBarStyle.Off)
+                {
+                    _accentBarStyle = AccentBarStyle.Left;
+                    NotifyPropertyChanged("AccentBarStyle");
+                    NotifyPropertyChanged("ModernCardBorderBrush");
+                }
+
+                if (changed)
+                {
+                    NotifyPropertyChanged("ShowAccentBars");
+                }
+            }
+        }
+
+        private AccentBarStyle _accentBarStyle { get; set; } = AccentBarStyle.Left;
+
+        [JsonPropertyName("AccentBarStyle")]
+        public AccentBarStyle AccentBarStyle
+        {
+            get
+            {
+                return _accentBarStyle;
+            }
+            set
+            {
+                bool shouldShow = value != AccentBarStyle.Off;
+                if (_accentBarStyle == value)
+                {
+                    if (_showAccentBars != shouldShow)
+                    {
+                        _showAccentBars = shouldShow;
+                        NotifyPropertyChanged("ShowAccentBars");
+                    }
+                    return;
+                }
+
+                _accentBarStyle = value;
+
+                if (_showAccentBars != shouldShow)
+                {
+                    _showAccentBars = shouldShow;
+                    NotifyPropertyChanged("ShowAccentBars");
+                }
+
+                NotifyPropertyChanged("AccentBarStyle");
+                NotifyPropertyChanged("ModernCardBorderBrush");
             }
         }
 
@@ -1014,6 +1219,7 @@ namespace SidebarDiagnostics.Framework
                 _accentColor = value;
 
                 NotifyPropertyChanged("AccentColor");
+                NotifyPropertyChanged("ModernCardBorderBrush");
             }
         }
 
@@ -1248,11 +1454,11 @@ namespace SidebarDiagnostics.Framework
         {
             get
             {
-                return _dateSetting;
+                return _dateSetting ?? DateSetting.Short;
             }
             set
             {
-                _dateSetting = value;
+                _dateSetting = (value == null || string.IsNullOrEmpty(value.Format)) ? DateSetting.Short : value;
 
                 NotifyPropertyChanged("DateSetting");
             }
@@ -1557,7 +1763,7 @@ namespace SidebarDiagnostics.Framework
     {
         public DateSetting() { }
 
-        private DateSetting(string format)
+        public DateSetting(string format)
         {
             Format = format;
         }
@@ -1569,13 +1775,106 @@ namespace SidebarDiagnostics.Framework
         {
             get
             {
-                if (string.Equals(Format, "Disabled", StringComparison.Ordinal))
+                return GetDisplay(DateTime.Today, null, null);
+            }
+        }
+
+        public string GetDisplay(DateTime sampleDate, System.Globalization.CultureInfo uiCulture = null, System.Globalization.CultureInfo systemCulture = null)
+        {
+            if (string.Equals(Format, Disabled.Format, StringComparison.Ordinal))
+            {
+                return Resources.SettingsDateFormatDisabled;
+            }
+
+            if (string.Equals(Format, Custom.Format, StringComparison.Ordinal))
+            {
+                return Resources.SettingsDateFormatCustom;
+            }
+
+            if (string.Equals(Format, Normal.Format, StringComparison.Ordinal))
+            {
+                return TryFormatDate(sampleDate, Format, out string preview, uiCulture, systemCulture)
+                    ? $"{Resources.SettingsDateFormatSystemShort} — {preview}"
+                    : Resources.SettingsDateFormatSystemShort;
+            }
+
+            if (string.Equals(Format, Long.Format, StringComparison.Ordinal))
+            {
+                return TryFormatDate(sampleDate, Format, out string preview, uiCulture, systemCulture)
+                    ? $"{Resources.SettingsDateFormatSystemLong} — {preview}"
+                    : Resources.SettingsDateFormatSystemLong;
+            }
+
+            return TryFormatDate(sampleDate, Format, out string formatted, uiCulture, systemCulture)
+                ? formatted
+                : (Format ?? string.Empty);
+        }
+
+        public static bool TryFormatDate(
+            DateTime date,
+            string format,
+            out string formatted,
+            System.Globalization.CultureInfo uiCulture = null,
+            System.Globalization.CultureInfo systemCulture = null)
+        {
+            formatted = null;
+
+            if (string.IsNullOrWhiteSpace(format)
+                || string.Equals(format, Disabled.Format, StringComparison.Ordinal)
+                || string.Equals(format, Custom.Format, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            System.Globalization.CultureInfo ui = uiCulture ?? Culture.CultureInfo;
+            System.Globalization.CultureInfo sys = systemCulture ?? Culture.SystemCulture;
+
+            string effectivePattern = format;
+            if (string.Equals(format, Normal.Format, StringComparison.Ordinal))
+            {
+                effectivePattern = sys.DateTimeFormat.ShortDatePattern;
+            }
+            else if (string.Equals(format, Long.Format, StringComparison.Ordinal))
+            {
+                effectivePattern = sys.DateTimeFormat.LongDatePattern;
+            }
+
+            try
+            {
+                string result = date.ToString(effectivePattern, ui);
+                if (string.IsNullOrWhiteSpace(result))
                 {
-                    return Resources.SettingsDateFormatDisabled;
+                    return false;
                 }
 
-                return DateTime.Today.ToString(Format, Culture.CultureInfo);
+                formatted = result;
+                return true;
             }
+            catch (FormatException)
+            {
+                return false;
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return false;
+            }
+        }
+
+        public string FormatDate(DateTime date, System.Globalization.CultureInfo uiCulture = null, System.Globalization.CultureInfo systemCulture = null)
+        {
+            if (string.Equals(Format, Disabled.Format, StringComparison.Ordinal))
+            {
+                return string.Empty;
+            }
+
+            if (TryFormatDate(date, Format, out string formatted, uiCulture, systemCulture))
+            {
+                return formatted;
+            }
+
+            return TryFormatDate(date, Normal.Format, out string fallback, uiCulture, systemCulture)
+                ? fallback
+                : string.Empty;
         }
 
         public override bool Equals(object obj)
@@ -1592,13 +1891,84 @@ namespace SidebarDiagnostics.Framework
 
         public override int GetHashCode()
         {
-            return base.GetHashCode();
+            return Format != null ? StringComparer.Ordinal.GetHashCode(Format) : 0;
         }
 
+        // Existing presets (do not rename or alter Format strings)
         public static readonly DateSetting Disabled = new DateSetting("Disabled");
         public static readonly DateSetting Short = new DateSetting("M");
         public static readonly DateSetting Normal = new DateSetting("d");
         public static readonly DateSetting Long = new DateSetting("D");
+
+        // Appended worldwide & system presets
+        public static readonly DateSetting SystemShort = Normal;
+        public static readonly DateSetting SystemLong = Long;
+
+        public static readonly DateSetting DayFirstFull = new DateSetting("dddd, d MMMM yyyy");
+        public static readonly DateSetting DayFirstShort = new DateSetting("ddd d MMM");
+        public static readonly DateSetting DayFirstLong = new DateSetting("d MMMM yyyy");
+        public static readonly DateSetting DayFirstSlash = new DateSetting("dd/MM/yyyy");
+        public static readonly DateSetting DayFirstDot = new DateSetting("dd.MM.yyyy");
+        public static readonly DateSetting DayFirstDash = new DateSetting("dd-MM-yyyy");
+        public static readonly DateSetting DayFirstMedium = new DateSetting("d MMM yyyy");
+
+        public static readonly DateSetting MonthFirstFull = new DateSetting("dddd, MMMM d, yyyy");
+        public static readonly DateSetting MonthFirstShort = new DateSetting("ddd, MMM d");
+        public static readonly DateSetting MonthFirstLong = new DateSetting("MMMM d, yyyy");
+        public static readonly DateSetting MonthFirstSlash = new DateSetting("MM/dd/yyyy");
+        public static readonly DateSetting MonthFirstMedium = new DateSetting("MMM d, yyyy");
+
+        public static readonly DateSetting YearFirstDash = new DateSetting("yyyy-MM-dd");
+        public static readonly DateSetting YearFirstSlash = new DateSetting("yyyy/MM/dd");
+
+        public static readonly DateSetting Custom = new DateSetting("__Custom__");
+
+        public static readonly DateSetting[] DropdownPresets = new DateSetting[]
+        {
+            Disabled,
+            SystemShort,
+            SystemLong,
+            Short,
+            DayFirstFull,
+            DayFirstShort,
+            DayFirstLong,
+            DayFirstSlash,
+            DayFirstDot,
+            DayFirstDash,
+            DayFirstMedium,
+            MonthFirstFull,
+            MonthFirstShort,
+            MonthFirstLong,
+            MonthFirstSlash,
+            MonthFirstMedium,
+            YearFirstDash,
+            YearFirstSlash,
+            Custom
+        };
+
+        public static DateSetting[] GetDropdownItems()
+        {
+            return (DateSetting[])DropdownPresets.Clone();
+        }
+
+        public static bool IsBuiltInPreset(string format)
+        {
+            if (string.IsNullOrEmpty(format) || string.Equals(format, Custom.Format, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < DropdownPresets.Length; i++)
+            {
+                DateSetting preset = DropdownPresets[i];
+                if (!ReferenceEquals(preset, Custom) && string.Equals(preset.Format, format, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
     [Serializable]
@@ -1615,6 +1985,30 @@ namespace SidebarDiagnostics.Framework
         Solid = 1,
         Transparent = 2,
         Light = 3
+    }
+
+    [Serializable]
+    public enum AccentBarStyle : byte
+    {
+        Left = 0,
+        Right = 1,
+        Outline = 2,
+        Off = 3
+    }
+
+    [Serializable]
+    public enum GlassScope : byte
+    {
+        WholeSidebar = 0,
+        CardsOnly = 1
+    }
+
+    [Serializable]
+    public enum AppTheme : byte
+    {
+        System = 0,
+        Light = 1,
+        Dark = 2
     }
 
     [Serializable]

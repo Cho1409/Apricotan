@@ -14,6 +14,15 @@ using SidebarDiagnostics.Framework;
 
 namespace SidebarDiagnostics.Models
 {
+    public enum SettingsApplyMode : byte
+    {
+        None = 0,
+        LiveAppearance = 1,
+        PositionAndHotkeys = 2,
+        SeamlessReset = 3,
+        SeamlessReload = 4
+    }
+
     public sealed class MappedScalarProperty
     {
         public string Name { get; }
@@ -60,6 +69,8 @@ namespace SidebarDiagnostics.Models
             nameof(BGColor),
             nameof(BGOpacity),
             nameof(GlassBlurAmount),
+            nameof(GlassScope),
+            nameof(AppTheme),
             nameof(BlurAmount),
             nameof(BlurStrength),
             nameof(BlurWidth),
@@ -72,8 +83,10 @@ namespace SidebarDiagnostics.Models
             nameof(FpsOverlayOpacity),
             nameof(SidebarTheme),
             nameof(ThemeStyle),
+            nameof(TextShadow),
             nameof(UseCardStyle),
             nameof(ShowAccentBars),
+            nameof(AccentBarStyle),
             nameof(AccentColor),
             nameof(FontColor),
             nameof(AlertFontColor),
@@ -181,13 +194,7 @@ namespace SidebarDiagnostics.Models
 
             FontFamilyItems = SidebarFonts.All;
 
-            DateSettingItems = new DateSetting[4]
-            {
-                DateSetting.Disabled,
-                DateSetting.Short,
-                DateSetting.Normal,
-                DateSetting.Long
-            };
+            DateSettingItems = DateSetting.GetDropdownItems();
 
             LoadSimpleSettings(Framework.Settings.Instance);
 
@@ -200,7 +207,7 @@ namespace SidebarDiagnostics.Models
             RTSSDetected = SidebarDiagnostics.Overlay.RTSSReader.IsAvailable;
             FontSetting = Framework.Settings.Instance.FontSetting;
             FontOption = FontFamilyItems.FirstOrDefault(f => string.Equals(f.Name, Framework.Settings.Instance.FontFamilyName, StringComparison.OrdinalIgnoreCase)) ?? FontFamilyItems[0];
-            DateSetting = Framework.Settings.Instance.DateSetting;
+            InitDateSetting(Framework.Settings.Instance.DateSetting);
 
             ObservableCollection<MonitorConfig> _config = new ObservableCollection<MonitorConfig>(Framework.Settings.Instance.MonitorConfig.Select(c => c.Clone()).OrderByDescending(c => c.Order));
 
@@ -292,28 +299,74 @@ namespace SidebarDiagnostics.Models
                 ReserveSpaceKey = Framework.Settings.Instance.Hotkeys.FirstOrDefault(k => k.Action == Hotkey.KeyAction.ReserveSpace);
             }
 
+            _initialMonitorConfigJson = SerializeMonitorConfig(BuildNormalizedMonitorConfig());
+            _nonTextShadowChanged = false;
+            _nonLiveVisualChanged = false;
+            _monitorConfigTouched = false;
             IsChanged = false;
+            CaptureCurrentThemeSnapshot();
             _initialized = true;
+            NotifyThemeLayoutUiState();
         }
 
-        public void Save()
+        // Settings that apply LIVE on the existing Sidebar with zero reload and zero sensor teardown.
+        public static readonly string[] LiveAppearancePropertyNames = new string[]
         {
+            nameof(BGColor),
+            nameof(AutoBGColor),
+            nameof(BGOpacity),
+            nameof(GlassBackground),
+            nameof(GlassBlurAmount),
+            nameof(GlassScope),
+            nameof(AppTheme),
+            nameof(ThemeStyle),
+            nameof(UseCardStyle),
+            nameof(ShowAccentBars),
+            nameof(AccentBarStyle),
+            nameof(AccentColor),
+            nameof(FontColor),
+            nameof(AlertFontColor),
+            nameof(AlertBlink),
+            nameof(TextShadow),
+            nameof(FontSetting),
+            nameof(FontOption),
+            nameof(TextAlign),
+            nameof(ContentVerticalAlign),
+            nameof(DateSetting),
+            nameof(Clock24HR),
+            nameof(ShowClock),
+            nameof(ShowMachineName),
+            nameof(AlwaysTop),
+            nameof(ClickThrough),
+            nameof(CollapseMenuBar),
+            nameof(ShowTrayIcon),
+            nameof(ShowFpsOverlay),
+            nameof(FpsOverlayCorner),
+            nameof(FpsOverlayOpacity),
+            nameof(RunAtStartup),
+            nameof(InitiallyHidden)
+        };
 
-            bool _runAtStartupChanged = RunAtStartup != Framework.Settings.Instance.RunAtStartup;
+        // Settings that still require repositioning or a seamless reload/reset.
+        public static readonly string[] ReloadRequiredPropertyNames = new string[]
+        {
+            nameof(Culture),
+            nameof(SidebarTheme),
+            nameof(MonitorConfig),
+            nameof(PollingInterval),
+            nameof(ScreenIndex),
+            nameof(DockEdge),
+            nameof(UseAppBar),
+            nameof(SidebarWidth),
+            nameof(XOffset),
+            nameof(YOffset),
+            nameof(UIScale),
+            nameof(AutoFitScale),
+            "Hotkeys"
+        };
 
-            SaveSimpleSettings(Framework.Settings.Instance);
-
-            Framework.Settings.Instance.ScreenIndex = ScreenIndex;
-            Framework.Settings.Instance.Culture = Culture;
-            Framework.Settings.Instance.UIScale = Math.Round(UIScale, 2);
-            Framework.Settings.Instance.PreferredUIScale = Math.Round(UIScale, 2);
-            Framework.Settings.Instance.RunAtStartup = RunAtStartup;
-            Framework.Settings.Instance.AutoBGColor = AutoBGColor;
-            Framework.Settings.Instance.GlassBackground = GlassBackground;
-            Framework.Settings.Instance.FontSetting = FontSetting;
-            Framework.Settings.Instance.FontFamilyName = FontOption != null ? FontOption.Name : SidebarFonts.DefaultName;
-            Framework.Settings.Instance.DateSetting = DateSetting;
-
+        private MonitorConfig[] BuildNormalizedMonitorConfig()
+        {
             MonitorConfig[] _config = MonitorConfig.Select(c => c.Clone()).ToArray();
 
             for (int i = 0; i < _config.Length; i++)
@@ -321,9 +374,11 @@ namespace SidebarDiagnostics.Models
                 // HardwareOC is null when Settings was opened while the sidebar was still
                 // loading/reloading (sidebar.Ready == false): keep the saved hardware list
                 // instead of crashing on Apply (ArgumentNullException 'source').
+                // Always clone HardwareConfig elements so normalizing Order/Name never mutates
+                // live HardwareOC items or fires Child_PropertyChanged.
                 HardwareConfig[] _hardware = _config[i].HardwareOC != null
-                    ? _config[i].HardwareOC.ToArray()
-                    : (_config[i].Hardware ?? new HardwareConfig[0]);
+                    ? _config[i].HardwareOC.Select(h => h.Clone()).ToArray()
+                    : (_config[i].Hardware != null ? _config[i].Hardware.Select(h => h.Clone()).ToArray() : new HardwareConfig[0]);
 
                 for (int v = 0; v < _hardware.Length; v++)
                 {
@@ -348,51 +403,170 @@ namespace SidebarDiagnostics.Models
                 _config[i].Order = Convert.ToByte(_config.Length - i);
             }
 
-            Framework.Settings.Instance.MonitorConfig = _config;
+            return _config;
+        }
 
+        private static string SerializeMonitorConfig(MonitorConfig[] config)
+        {
+            try
+            {
+                return System.Text.Json.JsonSerializer.Serialize(config, Framework.Settings.JsonOptions);
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+
+        private Hotkey[] BuildHotkeysArray()
+        {
             List<Hotkey> _hotkeys = new List<Hotkey>();
 
-            if (ToggleKey != null)
+            if (ToggleKey != null) _hotkeys.Add(ToggleKey);
+            if (ShowKey != null) _hotkeys.Add(ShowKey);
+            if (HideKey != null) _hotkeys.Add(HideKey);
+            if (ReloadKey != null) _hotkeys.Add(ReloadKey);
+            if (CloseKey != null) _hotkeys.Add(CloseKey);
+            if (CycleEdgeKey != null) _hotkeys.Add(CycleEdgeKey);
+            if (CycleScreenKey != null) _hotkeys.Add(CycleScreenKey);
+            if (ReserveSpaceKey != null) _hotkeys.Add(ReserveSpaceKey);
+
+            return _hotkeys.ToArray();
+        }
+
+        private static bool HotkeysEqual(Hotkey[] a, Hotkey[] b)
+        {
+            a = a ?? Array.Empty<Hotkey>();
+            b = b ?? Array.Empty<Hotkey>();
+            if (a.Length != b.Length)
             {
-                _hotkeys.Add(ToggleKey);
-            }
-            
-            if (ShowKey != null)
-            {
-                _hotkeys.Add(ShowKey);
+                return false;
             }
 
-            if (HideKey != null)
+            for (int i = 0; i < a.Length; i++)
             {
-                _hotkeys.Add(HideKey);
+                if (a[i].Action != b[i].Action ||
+                    a[i].VirtualKey != b[i].VirtualKey ||
+                    a[i].AltMod != b[i].AltMod ||
+                    a[i].CtrlMod != b[i].CtrlMod ||
+                    a[i].ShiftMod != b[i].ShiftMod ||
+                    a[i].WinMod != b[i].WinMod)
+                {
+                    return false;
+                }
             }
 
-            if (ReloadKey != null)
+            return true;
+        }
+
+        public SettingsApplyMode GetApplyMode(Framework.Settings current)
+        {
+            if (current == null)
             {
-                _hotkeys.Add(ReloadKey);
+                return SettingsApplyMode.SeamlessReload;
             }
 
-            if (CloseKey != null)
+            // Full seamless reload (re-templates Classic <-> Modern or reloads localized resources + Settings UI)
+            if (!string.Equals(Culture, current.Culture, StringComparison.Ordinal) ||
+                SidebarTheme != current.SidebarTheme)
             {
-                _hotkeys.Add(CloseKey);
+                return SettingsApplyMode.SeamlessReload;
             }
 
-            if (CycleEdgeKey != null)
+            // Sensor/monitor graph rebuild (behind seamless bitmap overlay crossfade)
+            bool monitorConfigChanged = _monitorConfigTouched &&
+                !string.Equals(SerializeMonitorConfig(BuildNormalizedMonitorConfig()), _initialMonitorConfigJson, StringComparison.Ordinal);
+
+            if (monitorConfigChanged || PollingInterval != current.PollingInterval)
             {
-                _hotkeys.Add(CycleEdgeKey);
+                return SettingsApplyMode.SeamlessReset;
             }
 
-            if (CycleScreenKey != null)
+            // AppBar docking / monitor / width / scale / global hotkeys (re-binds without LHM teardown)
+            double savedScale = current.PreferredUIScale > 0d ? current.PreferredUIScale : current.UIScale;
+            if (ScreenIndex != current.ScreenIndex ||
+                DockEdge != current.DockEdge ||
+                UseAppBar != current.UseAppBar ||
+                SidebarWidth != current.SidebarWidth ||
+                XOffset != current.XOffset ||
+                YOffset != current.YOffset ||
+                AutoFitScale != current.AutoFitScale ||
+                Math.Abs(Math.Round(UIScale, 2) - Math.Round(savedScale, 2)) > 0.001d ||
+                !HotkeysEqual(BuildHotkeysArray(), current.Hotkeys))
             {
-                _hotkeys.Add(CycleScreenKey);
+                return SettingsApplyMode.PositionAndHotkeys;
             }
 
-            if (ReserveSpaceKey != null)
-            {
-                _hotkeys.Add(ReserveSpaceKey);
-            }
+            // Appearance-only / clock / date / overlay / chrome changes -> LIVE apply with ZERO reload
+            string newFontFamily = FontOption != null ? FontOption.Name : SidebarFonts.DefaultName;
+            string curFontFamily = string.IsNullOrEmpty(current.FontFamilyName) ? SidebarFonts.DefaultName : current.FontFamilyName;
+            DateSetting curDate = current.DateSetting ?? DateSetting.Short;
+            DateSetting newDate = DateSetting ?? DateSetting.Short;
+            FontSetting curFont = current.FontSetting ?? FontSetting.x14;
+            FontSetting newFont = FontSetting ?? FontSetting.x14;
 
-            Framework.Settings.Instance.Hotkeys = _hotkeys.ToArray();
+            bool liveChanged =
+                !string.Equals(BGColor, current.BGColor, StringComparison.OrdinalIgnoreCase) ||
+                AutoBGColor != current.AutoBGColor ||
+                Math.Abs(BGOpacity - current.BGOpacity) > 0.0001d ||
+                GlassBackground != current.GlassBackground ||
+                Math.Abs(GlassBlurAmount - current.GlassBlurAmount) > 0.0001d ||
+                GlassScope != current.GlassScope ||
+                AppTheme != current.AppTheme ||
+                ThemeStyle != current.ThemeStyle ||
+                UseCardStyle != current.UseCardStyle ||
+                ShowAccentBars != current.ShowAccentBars ||
+                AccentBarStyle != current.AccentBarStyle ||
+                !string.Equals(AccentColor, current.AccentColor, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(FontColor, current.FontColor, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(AlertFontColor, current.AlertFontColor, StringComparison.OrdinalIgnoreCase) ||
+                AlertBlink != current.AlertBlink ||
+                TextShadow != current.TextShadow ||
+                !newFont.Equals(curFont) ||
+                !string.Equals(newFontFamily, curFontFamily, StringComparison.OrdinalIgnoreCase) ||
+                TextAlign != current.TextAlign ||
+                ContentVerticalAlign != current.ContentVerticalAlign ||
+                !newDate.Equals(curDate) ||
+                Clock24HR != current.Clock24HR ||
+                ShowClock != current.ShowClock ||
+                ShowMachineName != current.ShowMachineName ||
+                AlwaysTop != current.AlwaysTop ||
+                ClickThrough != current.ClickThrough ||
+                CollapseMenuBar != current.CollapseMenuBar ||
+                ShowTrayIcon != current.ShowTrayIcon ||
+                ShowFpsOverlay != current.ShowFpsOverlay ||
+                FpsOverlayCorner != current.FpsOverlayCorner ||
+                Math.Abs(FpsOverlayOpacity - current.FpsOverlayOpacity) > 0.0001d ||
+                RunAtStartup != current.RunAtStartup ||
+                InitiallyHidden != current.InitiallyHidden;
+
+            return liveChanged ? SettingsApplyMode.LiveAppearance : SettingsApplyMode.None;
+        }
+
+        public bool CanApplyLive => GetApplyMode(Framework.Settings.Instance) == SettingsApplyMode.LiveAppearance;
+
+        public void Save()
+        {
+
+            bool _runAtStartupChanged = RunAtStartup != Framework.Settings.Instance.RunAtStartup;
+
+            SaveSimpleSettings(Framework.Settings.Instance);
+
+            Framework.Settings.Instance.ScreenIndex = ScreenIndex;
+            Framework.Settings.Instance.Culture = Culture;
+            Framework.Settings.Instance.UIScale = Math.Round(UIScale, 2);
+            Framework.Settings.Instance.PreferredUIScale = Math.Round(UIScale, 2);
+            Framework.Settings.Instance.RunAtStartup = RunAtStartup;
+            Framework.Settings.Instance.AutoBGColor = AutoBGColor;
+            Framework.Settings.Instance.GlassBackground = GlassBackground;
+            Framework.Settings.Instance.FontSetting = FontSetting;
+            Framework.Settings.Instance.FontFamilyName = FontOption != null ? FontOption.Name : SidebarFonts.DefaultName;
+            Framework.Settings.Instance.DateSetting = DateSetting;
+
+            MonitorConfig[] _config = BuildNormalizedMonitorConfig();
+            Framework.Settings.Instance.MonitorConfig = _config;
+
+            Framework.Settings.Instance.Hotkeys = BuildHotkeysArray();
 
             Framework.Settings.Instance.Save();
 
@@ -424,8 +598,27 @@ namespace SidebarDiagnostics.Models
                 }
             }
 
+            _nonTextShadowChanged = false;
+            _nonLiveVisualChanged = false;
+            _monitorConfigTouched = false;
+            _initialMonitorConfigJson = SerializeMonitorConfig(BuildNormalizedMonitorConfig());
             IsChanged = false;
         }
+
+        private bool _monitorConfigTouched = false;
+        private string _initialMonitorConfigJson = string.Empty;
+
+        public bool IsOnlyTextShadowChanged => !_nonTextShadowChanged && TextShadow != Framework.Settings.Instance.TextShadow;
+
+        public bool IsOnlyLiveVisualChanged => !_nonLiveVisualChanged &&
+            (TextShadow != Framework.Settings.Instance.TextShadow ||
+             (SidebarTheme == SidebarTheme.Modern &&
+              Framework.Settings.Instance.SidebarTheme == SidebarTheme.Modern &&
+              (AccentBarStyle != Framework.Settings.Instance.AccentBarStyle ||
+               ShowAccentBars != Framework.Settings.Instance.ShowAccentBars)));
+
+        private bool _nonTextShadowChanged = false;
+        private bool _nonLiveVisualChanged = false;
 
         public void NotifyPropertyChanged(string propertyName)
         {
@@ -436,6 +629,24 @@ namespace SidebarDiagnostics.Models
 
             if (propertyName != "IsChanged")
             {
+                if (propertyName != "TextShadow")
+                {
+                    _nonTextShadowChanged = true;
+                }
+
+                if (propertyName != "TextShadow" &&
+                    !(SidebarTheme == SidebarTheme.Modern &&
+                      (propertyName == "AccentBarStyle" ||
+                       propertyName == "ShowAccentBars" ||
+                       propertyName == "AccentColorEnabled" ||
+                       propertyName == "IsAccentBarLeft" ||
+                       propertyName == "IsAccentBarRight" ||
+                       propertyName == "IsAccentBarOutline" ||
+                       propertyName == "IsAccentBarOff")))
+                {
+                    _nonLiveVisualChanged = true;
+                }
+
                 IsChanged = true;
             }
         }
@@ -510,19 +721,38 @@ namespace SidebarDiagnostics.Models
                     mergedList.OrderByDescending(h => h.Order).ThenBy(h => h.Name, StringComparer.CurrentCultureIgnoreCase));
             }
 
-            return new ObservableCollection<HardwareConfig>(
+            var result = new ObservableCollection<HardwareConfig>(
                 from hw in discovered
                 join config in _saved on hw.ID equals config.ID into merged
                 from newhw in merged.DefaultIfEmpty(hw).Select(newhw => { newhw.ActualName = hw.ActualName; newhw.Status = hw.Status; newhw.IsSpinning = hw.IsSpinning; if (record.Type == MonitorType.AIUsage) { UsageRegistry.SetCustomPath(newhw.ID, newhw.CustomPath); newhw.Bars = UsageRegistry.GetBarToggles(newhw); newhw.Status = UsageRegistry.GetStatusText(newhw.ID); newhw.AccountStatus = UsageRegistry.GetAccountText(newhw.ID); if (UsageRegistry.IsSigningIn(newhw.ID)) newhw.RenewStatus = Resources.UsageWaitingForSignIn; } if (string.IsNullOrEmpty(newhw.Name)) { newhw.Name = hw.ActualName; } return newhw; })
                 orderby newhw.Order descending, newhw.Name ascending
                 select newhw
                 );
+
+            PopulateHardwareMetricToggles(record, result);
+            return result;
         }
 
         private static ObservableCollection<HardwareConfig> BuildFallbackHardwareCollection(MonitorConfig record)
         {
-            return new ObservableCollection<HardwareConfig>(
+            var result = new ObservableCollection<HardwareConfig>(
                 (record.Hardware ?? new HardwareConfig[0]).Select(h => { if (string.IsNullOrEmpty(h.Name)) { h.Name = h.ActualName; } if (record.Type == MonitorType.AIUsage) { h.AccountStatus = UsageRegistry.GetAccountText(h.ID); } return h; }).OrderByDescending(h => h.Order));
+
+            PopulateHardwareMetricToggles(record, result);
+            return result;
+        }
+
+        private static void PopulateHardwareMetricToggles(MonitorConfig record, ObservableCollection<HardwareConfig> hardware)
+        {
+            if (record == null || hardware == null || record.Type != MonitorType.Network)
+            {
+                return;
+            }
+
+            foreach (HardwareConfig hw in hardware)
+            {
+                hw.PopulateMetricToggles(record.Metrics);
+            }
         }
 
         private void OnOfflineHardwareCached(MonitorType type)
@@ -605,6 +835,11 @@ namespace SidebarDiagnostics.Models
                 _suppressChildChanges = _prevSuppress;
             }
 
+            if (!_monitorConfigTouched)
+            {
+                _initialMonitorConfigJson = SerializeMonitorConfig(BuildNormalizedMonitorConfig());
+            }
+
             if (_pendingOfflineTypes.IsEmpty)
             {
                 MonitorManager.OfflineHardwareCached -= OnOfflineHardwareCached;
@@ -643,6 +878,19 @@ namespace SidebarDiagnostics.Models
                     _hw.Dismissed = false;
                 }
             }
+            else if (sender is MetricConfig _metric && _monitorConfig != null)
+            {
+                foreach (MonitorConfig _owner in _monitorConfig)
+                {
+                    if (_owner.Metrics != null && Array.IndexOf(_owner.Metrics, _metric) >= 0 && _owner.HardwareOC != null)
+                    {
+                        foreach (HardwareConfig _ownerHw in _owner.HardwareOC)
+                        {
+                            _ownerHw.RefreshMetricToggles();
+                        }
+                    }
+                }
+            }
             else if (sender is MonitorConfig _mc && _mc.Type == MonitorType.Fans && string.Equals(e.PropertyName, "Enabled", StringComparison.Ordinal) && _mc.Enabled && _fansNeedsFirstEnableDefaults)
             {
                 // Very first enable of Fans: enable every fan currently reading > 0 RPM.
@@ -660,6 +908,8 @@ namespace SidebarDiagnostics.Models
                 }
             }
 
+            _nonTextShadowChanged = true;
+            _monitorConfigTouched = true;
             IsChanged = true;
         }
 
@@ -680,6 +930,8 @@ namespace SidebarDiagnostics.Models
                 _fansNeedsFirstEnableDefaults = false;
             }
 
+            _nonTextShadowChanged = true;
+            _monitorConfigTouched = true;
             IsChanged = true;
         }
 
@@ -1109,6 +1361,7 @@ namespace SidebarDiagnostics.Models
                 _autoBGColor = value;
 
                 NotifyPropertyChanged("AutoBGColor");
+                NotifyThemeLayoutUiState();
             }
         }
 
@@ -1129,14 +1382,17 @@ namespace SidebarDiagnostics.Models
                 NotifyPropertyChanged("GlassBackground");
 
                 // a heavy tint hides the blur entirely; ease it when the user opts in
-                if (_turnedOn && _initialized && BGOpacity > 0.6d)
+                if (_turnedOn && _initialized && !_suppressThemeSideEffects && BGOpacity > 0.6d)
                 {
                     BGOpacity = 0.35d;
                 }
+
+                NotifyThemeLayoutUiState();
             }
         }
 
         private bool _initialized = false;
+        private bool _suppressThemeSideEffects = false;
 
         // one background style at a time: solid color, accent color, or desktop blur
         public bool BGModeSolid
@@ -1218,6 +1474,7 @@ namespace SidebarDiagnostics.Models
                 _bgColor = value;
 
                 NotifyPropertyChanged("BGColor");
+                NotifyThemeLayoutUiState();
             }
         }
 
@@ -1234,6 +1491,7 @@ namespace SidebarDiagnostics.Models
                 _bgOpacity = value;
 
                 NotifyPropertyChanged("BGOpacity");
+                NotifyThemeLayoutUiState();
             }
         }
 
@@ -1251,6 +1509,83 @@ namespace SidebarDiagnostics.Models
 
                 NotifyPropertyChanged("GlassBlurAmount");
             }
+        }
+
+        private GlassScope _glassScope { get; set; } = GlassScope.WholeSidebar;
+
+        public GlassScope GlassScope
+        {
+            get
+            {
+                return _glassScope;
+            }
+            set
+            {
+                if (_glassScope == value)
+                {
+                    return;
+                }
+
+                _glassScope = value;
+
+                NotifyPropertyChanged("GlassScope");
+                RaiseUiOnlyPropertyChanged("IsGlassScopeWholeSidebar");
+                RaiseUiOnlyPropertyChanged("IsGlassScopeCardsOnly");
+            }
+        }
+
+        public bool IsGlassScopeWholeSidebar
+        {
+            get { return _glassScope == GlassScope.WholeSidebar; }
+            set { if (value) { GlassScope = GlassScope.WholeSidebar; } }
+        }
+
+        public bool IsGlassScopeCardsOnly
+        {
+            get { return _glassScope == GlassScope.CardsOnly; }
+            set { if (value) { GlassScope = GlassScope.CardsOnly; } }
+        }
+
+        private AppTheme _appTheme { get; set; } = AppTheme.System;
+
+        public AppTheme AppTheme
+        {
+            get
+            {
+                return _appTheme;
+            }
+            set
+            {
+                if (_appTheme == value)
+                {
+                    return;
+                }
+
+                _appTheme = value;
+
+                NotifyPropertyChanged("AppTheme");
+                RaiseUiOnlyPropertyChanged("IsAppThemeSystem");
+                RaiseUiOnlyPropertyChanged("IsAppThemeLight");
+                RaiseUiOnlyPropertyChanged("IsAppThemeDark");
+            }
+        }
+
+        public bool IsAppThemeSystem
+        {
+            get { return _appTheme == AppTheme.System; }
+            set { if (value) { AppTheme = AppTheme.System; } }
+        }
+
+        public bool IsAppThemeLight
+        {
+            get { return _appTheme == AppTheme.Light; }
+            set { if (value) { AppTheme = AppTheme.Light; } }
+        }
+
+        public bool IsAppThemeDark
+        {
+            get { return _appTheme == AppTheme.Dark; }
+            set { if (value) { AppTheme = AppTheme.Dark; } }
         }
 
         public string[] BlurAmountItems { get; } = new string[] { "Standard", "Strong" };
@@ -1514,6 +1849,79 @@ namespace SidebarDiagnostics.Models
             }
         }
 
+        private struct ThemeAppearanceSnapshot
+        {
+            public string BGColor;
+            public bool AutoBGColor;
+            public double BGOpacity;
+            public bool GlassBackground;
+            public double GlassBlurAmount;
+            public bool UseCardStyle;
+            public bool ShowAccentBars;
+            public string FontColor;
+            public bool TextShadow;
+            public bool AlwaysTop;
+        }
+
+        private ThemeAppearanceSnapshot _classicSnapshot;
+        private bool _hasClassicSnapshot = false;
+        private ThemeAppearanceSnapshot _modernSnapshot;
+        private bool _hasModernSnapshot = false;
+
+        private ThemeAppearanceSnapshot CreateThemeSnapshot()
+        {
+            return new ThemeAppearanceSnapshot
+            {
+                BGColor = _bgColor,
+                AutoBGColor = _autoBGColor,
+                BGOpacity = _bgOpacity,
+                GlassBackground = _glassBackground,
+                GlassBlurAmount = _glassBlurAmount,
+                UseCardStyle = _useCardStyle,
+                ShowAccentBars = _showAccentBars,
+                FontColor = _fontColor,
+                TextShadow = _textShadow,
+                AlwaysTop = _alwaysTop
+            };
+        }
+
+        private void CaptureCurrentThemeSnapshot()
+        {
+            if (_sidebarTheme == SidebarTheme.Classic)
+            {
+                _classicSnapshot = CreateThemeSnapshot();
+                _hasClassicSnapshot = true;
+            }
+            else
+            {
+                _modernSnapshot = CreateThemeSnapshot();
+                _hasModernSnapshot = true;
+            }
+        }
+
+        private void RestoreThemeSnapshot(ThemeAppearanceSnapshot snap)
+        {
+            _suppressThemeSideEffects = true;
+            try
+            {
+                GlassBackground = snap.GlassBackground;
+                AutoBGColor = snap.AutoBGColor;
+                BGColor = snap.BGColor;
+                BGOpacity = snap.BGOpacity;
+                GlassBlurAmount = snap.GlassBlurAmount;
+                UseCardStyle = snap.UseCardStyle;
+                ShowAccentBars = snap.ShowAccentBars;
+                FontColor = snap.FontColor;
+                TextShadow = snap.TextShadow;
+                AlwaysTop = snap.AlwaysTop;
+                NotifyBGMode();
+            }
+            finally
+            {
+                _suppressThemeSideEffects = false;
+            }
+        }
+
         private SidebarTheme _sidebarTheme { get; set; }
 
         public SidebarTheme SidebarTheme
@@ -1530,6 +1938,13 @@ namespace SidebarDiagnostics.Models
                 }
 
                 bool _switchingToModern = _initialized && value == SidebarTheme.Modern && _sidebarTheme != SidebarTheme.Modern;
+                bool _switchingToClassic = _initialized && value == SidebarTheme.Classic && _sidebarTheme != SidebarTheme.Classic;
+
+                if (_initialized)
+                {
+                    CaptureCurrentThemeSnapshot();
+                }
+
                 _sidebarTheme = value;
 
                 NotifyPropertyChanged("SidebarTheme");
@@ -1538,8 +1953,29 @@ namespace SidebarDiagnostics.Models
 
                 if (_switchingToModern)
                 {
-                    ApplyThemeStylePreset(_themeStyle);
+                    if (_hasModernSnapshot)
+                    {
+                        RestoreThemeSnapshot(_modernSnapshot);
+                    }
+                    else
+                    {
+                        ApplyThemeStylePreset(_themeStyle);
+                        CaptureCurrentThemeSnapshot();
+                    }
                 }
+                else if (_switchingToClassic)
+                {
+                    if (_hasClassicSnapshot)
+                    {
+                        RestoreThemeSnapshot(_classicSnapshot);
+                    }
+                    else
+                    {
+                        CaptureCurrentThemeSnapshot();
+                    }
+                }
+
+                NotifyThemeLayoutUiState();
             }
         }
 
@@ -1582,86 +2018,250 @@ namespace SidebarDiagnostics.Models
                 {
                     ApplyThemeStylePreset(value);
                 }
+
+                NotifyThemeLayoutUiState();
             }
+        }
+
+        public void SelectThemeStylePreset(ThemeStyle style)
+        {
+            bool changed = _themeStyle != style;
+            _themeStyle = style;
+
+            if (changed)
+            {
+                NotifyPropertyChanged("ThemeStyle");
+                NotifyPropertyChanged("IsStyleFrostedGlass");
+                NotifyPropertyChanged("IsStyleSolid");
+                NotifyPropertyChanged("IsStyleTransparent");
+                NotifyPropertyChanged("IsStyleLight");
+            }
+
+            if (_initialized && _sidebarTheme == SidebarTheme.Modern)
+            {
+                ApplyThemeStylePreset(style);
+            }
+
+            NotifyThemeLayoutUiState();
         }
 
         public bool IsStyleFrostedGlass
         {
             get { return _themeStyle == ThemeStyle.FrostedGlass; }
-            set { if (value) { ThemeStyle = ThemeStyle.FrostedGlass; } }
+            set { if (value) { SelectThemeStylePreset(ThemeStyle.FrostedGlass); } }
         }
 
         public bool IsStyleSolid
         {
             get { return _themeStyle == ThemeStyle.Solid; }
-            set { if (value) { ThemeStyle = ThemeStyle.Solid; } }
+            set { if (value) { SelectThemeStylePreset(ThemeStyle.Solid); } }
         }
 
         public bool IsStyleTransparent
         {
             get { return _themeStyle == ThemeStyle.Transparent; }
-            set { if (value) { ThemeStyle = ThemeStyle.Transparent; } }
+            set { if (value) { SelectThemeStylePreset(ThemeStyle.Transparent); } }
         }
 
         public bool IsStyleLight
         {
             get { return _themeStyle == ThemeStyle.Light; }
-            set { if (value) { ThemeStyle = ThemeStyle.Light; } }
+            set { if (value) { SelectThemeStylePreset(ThemeStyle.Light); } }
+        }
+
+        public bool MatchesThemeStylePreset(ThemeStyle style)
+        {
+            bool expectedShadow = Framework.Settings.DefaultTextShadowForStyle(style);
+            if (_textShadow != expectedShadow || _autoBGColor)
+            {
+                return false;
+            }
+
+            switch (style)
+            {
+                case ThemeStyle.FrostedGlass:
+                    return _glassBackground &&
+                           string.Equals(_bgColor, "#0E121A", StringComparison.OrdinalIgnoreCase) &&
+                           Math.Abs(_bgOpacity - 0.40d) < 0.005d &&
+                           string.Equals(_fontColor, "#F2F5F9", StringComparison.OrdinalIgnoreCase) &&
+                           _useCardStyle;
+
+                case ThemeStyle.Solid:
+                    return !_glassBackground &&
+                           string.Equals(_bgColor, "#111419", StringComparison.OrdinalIgnoreCase) &&
+                           Math.Abs(_bgOpacity - 1.00d) < 0.005d &&
+                           string.Equals(_fontColor, "#F2F5F9", StringComparison.OrdinalIgnoreCase) &&
+                           _useCardStyle;
+
+                case ThemeStyle.Transparent:
+                    return !_glassBackground &&
+                           string.Equals(_bgColor, "#000000", StringComparison.OrdinalIgnoreCase) &&
+                           Math.Abs(_bgOpacity - 0.00d) < 0.005d &&
+                           string.Equals(_fontColor, "#F2F5F9", StringComparison.OrdinalIgnoreCase) &&
+                           !_useCardStyle;
+
+                case ThemeStyle.Light:
+                    return _glassBackground &&
+                           string.Equals(_bgColor, "#F3F4F7", StringComparison.OrdinalIgnoreCase) &&
+                           Math.Abs(_bgOpacity - 0.85d) < 0.005d &&
+                           string.Equals(_fontColor, "#1A1E25", StringComparison.OrdinalIgnoreCase) &&
+                           _useCardStyle;
+
+                default:
+                    return false;
+            }
+        }
+
+        public bool IsStyleCustom => _sidebarTheme == SidebarTheme.Modern && !MatchesThemeStylePreset(_themeStyle);
+
+        public string ThemeStyleHeaderLabel => IsStyleCustom
+            ? string.Format(Resources.SettingsUiThemeStyleCustomHeaderFormat, Resources.SettingsUiThemeStyleHeader, Resources.SettingsUiStyleCustom)
+            : Resources.SettingsUiThemeStyleHeader;
+
+        public bool IsStylePresetFrostedGlass
+        {
+            get { return _themeStyle == ThemeStyle.FrostedGlass && !IsStyleCustom; }
+            set { if (value) { SelectThemeStylePreset(ThemeStyle.FrostedGlass); } }
+        }
+
+        public bool IsStylePresetSolid
+        {
+            get { return _themeStyle == ThemeStyle.Solid && !IsStyleCustom; }
+            set { if (value) { SelectThemeStylePreset(ThemeStyle.Solid); } }
+        }
+
+        public bool IsStylePresetTransparent
+        {
+            get { return _themeStyle == ThemeStyle.Transparent && !IsStyleCustom; }
+            set { if (value) { SelectThemeStylePreset(ThemeStyle.Transparent); } }
+        }
+
+        public bool IsStylePresetLight
+        {
+            get { return _themeStyle == ThemeStyle.Light && !IsStyleCustom; }
+            set { if (value) { SelectThemeStylePreset(ThemeStyle.Light); } }
+        }
+
+        public bool ShowModernBgOpacity => _sidebarTheme == SidebarTheme.Modern &&
+            (_themeStyle == ThemeStyle.Solid || _themeStyle == ThemeStyle.FrostedGlass);
+
+        public bool ShowGlassScope => _glassBackground && _useCardStyle;
+
+        public bool ShowModernGlassBlur => _sidebarTheme == SidebarTheme.Modern && _glassBackground;
+
+        private void NotifyThemeLayoutUiState()
+        {
+            if (!_initialized)
+            {
+                return;
+            }
+
+            RaiseUiOnlyPropertyChanged("IsStyleCustom");
+            RaiseUiOnlyPropertyChanged("ThemeStyleHeaderLabel");
+            RaiseUiOnlyPropertyChanged("IsStylePresetFrostedGlass");
+            RaiseUiOnlyPropertyChanged("IsStylePresetSolid");
+            RaiseUiOnlyPropertyChanged("IsStylePresetTransparent");
+            RaiseUiOnlyPropertyChanged("IsStylePresetLight");
+            RaiseUiOnlyPropertyChanged("ShowModernBgOpacity");
+            RaiseUiOnlyPropertyChanged("ShowGlassScope");
+            RaiseUiOnlyPropertyChanged("ShowModernGlassBlur");
+        }
+
+        private bool _textShadow { get; set; }
+
+        public bool TextShadow
+        {
+            get
+            {
+                return _textShadow;
+            }
+            set
+            {
+                if (_textShadow == value)
+                {
+                    return;
+                }
+
+                _textShadow = value;
+
+                NotifyPropertyChanged("TextShadow");
+                NotifyThemeLayoutUiState();
+            }
         }
 
         public void ApplyThemeStylePreset(ThemeStyle style)
         {
-            switch (style)
+            _suppressThemeSideEffects = true;
+            try
             {
-                case ThemeStyle.FrostedGlass:
-                    GlassBackground = true;
-                    AutoBGColor = false;
-                    BGColor = "#0E121A";
-                    BGOpacity = 0.40d;
-                    FontColor = "#F2F5F9";
-                    UseCardStyle = true;
-                    ShowAccentBars = true;
-                    if (AlwaysTop) { AlwaysTop = false; }
-                    break;
+                TextShadow = Framework.Settings.DefaultTextShadowForStyle(style);
 
-                case ThemeStyle.Solid:
-                    GlassBackground = false;
-                    AutoBGColor = false;
-                    BGColor = "#111419";
-                    BGOpacity = 1.00d;
-                    FontColor = "#F2F5F9";
-                    UseCardStyle = true;
-                    ShowAccentBars = true;
-                    break;
+                switch (style)
+                {
+                    case ThemeStyle.FrostedGlass:
+                        GlassBackground = true;
+                        AutoBGColor = false;
+                        BGColor = "#0E121A";
+                        BGOpacity = 0.40d;
+                        FontColor = "#F2F5F9";
+                        UseCardStyle = true;
+                        ShowAccentBars = true;
+                        if (AlwaysTop) { AlwaysTop = false; }
+                        break;
 
-                case ThemeStyle.Transparent:
-                    GlassBackground = false;
-                    AutoBGColor = false;
-                    BGColor = "#000000";
-                    BGOpacity = 0.00d;
-                    FontColor = "#F2F5F9";
-                    UseCardStyle = false;
-                    ShowAccentBars = true;
-                    break;
+                    case ThemeStyle.Solid:
+                        GlassBackground = false;
+                        AutoBGColor = false;
+                        BGColor = "#111419";
+                        BGOpacity = 1.00d;
+                        FontColor = "#F2F5F9";
+                        UseCardStyle = true;
+                        ShowAccentBars = true;
+                        break;
 
-                case ThemeStyle.Light:
-                    GlassBackground = true;
-                    AutoBGColor = false;
-                    BGColor = "#F3F4F7";
-                    BGOpacity = 0.85d;
-                    FontColor = "#1A1E25";
-                    UseCardStyle = true;
-                    ShowAccentBars = true;
-                    if (AlwaysTop) { AlwaysTop = false; }
-                    break;
+                    case ThemeStyle.Transparent:
+                        GlassBackground = false;
+                        AutoBGColor = false;
+                        BGColor = "#000000";
+                        BGOpacity = 0.00d;
+                        FontColor = "#F2F5F9";
+                        UseCardStyle = false;
+                        ShowAccentBars = true;
+                        break;
+
+                    case ThemeStyle.Light:
+                        GlassBackground = true;
+                        AutoBGColor = false;
+                        BGColor = "#F3F4F7";
+                        BGOpacity = 0.85d;
+                        FontColor = "#1A1E25";
+                        UseCardStyle = true;
+                        ShowAccentBars = true;
+                        if (AlwaysTop) { AlwaysTop = false; }
+                        break;
+                }
+
+                NotifyBGMode();
+            }
+            finally
+            {
+                _suppressThemeSideEffects = false;
             }
 
-            NotifyBGMode();
+            NotifyThemeLayoutUiState();
         }
 
         private bool _useCardStyle { get; set; }
 
-        public bool UseCardStyle { get { return _useCardStyle; } set { _useCardStyle = value; NotifyPropertyChanged("UseCardStyle"); NotifyPropertyChanged("AccentColorEnabled");
+        public bool UseCardStyle
+        {
+            get { return _useCardStyle; }
+            set
+            {
+                _useCardStyle = value;
+                NotifyPropertyChanged("UseCardStyle");
+                NotifyPropertyChanged("AccentColorEnabled");
+                NotifyThemeLayoutUiState();
             }
         }
 
@@ -1669,8 +2269,102 @@ namespace SidebarDiagnostics.Models
 
         public bool AccentColorEnabled => ShowAccentBars || UseCardStyle;
 
-        public bool ShowAccentBars { get { return _showAccentBars; } set { _showAccentBars = value; NotifyPropertyChanged("ShowAccentBars"); NotifyPropertyChanged("AccentColorEnabled");
+        public bool ShowAccentBars
+        {
+            get
+            {
+                return _showAccentBars;
             }
+            set
+            {
+                bool changed = _showAccentBars != value;
+                _showAccentBars = value;
+
+                if (!value && _accentBarStyle != AccentBarStyle.Off)
+                {
+                    _accentBarStyle = AccentBarStyle.Off;
+                    NotifyAccentBarStyleProperties();
+                }
+                else if (value && _accentBarStyle == AccentBarStyle.Off)
+                {
+                    _accentBarStyle = AccentBarStyle.Left;
+                    NotifyAccentBarStyleProperties();
+                }
+
+                if (changed)
+                {
+                    NotifyPropertyChanged("ShowAccentBars");
+                    NotifyPropertyChanged("AccentColorEnabled");
+                }
+            }
+        }
+
+        private AccentBarStyle _accentBarStyle { get; set; } = AccentBarStyle.Left;
+
+        public AccentBarStyle AccentBarStyle
+        {
+            get
+            {
+                return _accentBarStyle;
+            }
+            set
+            {
+                bool shouldShow = value != AccentBarStyle.Off;
+                if (_accentBarStyle == value)
+                {
+                    if (_showAccentBars != shouldShow)
+                    {
+                        _showAccentBars = shouldShow;
+                        NotifyPropertyChanged("ShowAccentBars");
+                        NotifyPropertyChanged("AccentColorEnabled");
+                    }
+                    return;
+                }
+
+                _accentBarStyle = value;
+
+                if (_showAccentBars != shouldShow)
+                {
+                    _showAccentBars = shouldShow;
+                    NotifyPropertyChanged("ShowAccentBars");
+                    NotifyPropertyChanged("AccentColorEnabled");
+                }
+
+                NotifyAccentBarStyleProperties();
+            }
+        }
+
+        private void NotifyAccentBarStyleProperties()
+        {
+            NotifyPropertyChanged("AccentBarStyle");
+            NotifyPropertyChanged("IsAccentBarLeft");
+            NotifyPropertyChanged("IsAccentBarRight");
+            NotifyPropertyChanged("IsAccentBarOutline");
+            NotifyPropertyChanged("IsAccentBarOff");
+        }
+
+        public bool IsAccentBarLeft
+        {
+            get { return _accentBarStyle == AccentBarStyle.Left; }
+            set { if (value) { AccentBarStyle = AccentBarStyle.Left; } }
+        }
+
+        public bool IsAccentBarRight
+        {
+            get { return _accentBarStyle == AccentBarStyle.Right; }
+            set { if (value) { AccentBarStyle = AccentBarStyle.Right; } }
+        }
+
+        public bool IsAccentBarOutline
+        {
+            get { return _accentBarStyle == AccentBarStyle.Outline; }
+            set { if (value) { AccentBarStyle = AccentBarStyle.Outline; } }
+        }
+
+        public bool IsAccentBarOff
+        {
+            get { return _accentBarStyle == AccentBarStyle.Off; }
+            set { if (value) { AccentBarStyle = AccentBarStyle.Off; } }
         }
 
         private string _accentColor { get; set; }
@@ -1734,6 +2428,7 @@ namespace SidebarDiagnostics.Models
                 _fontColor = value;
 
                 NotifyPropertyChanged("FontColor");
+                NotifyThemeLayoutUiState();
             }
         }
 
@@ -1769,6 +2464,62 @@ namespace SidebarDiagnostics.Models
             }
         }
 
+        private void RaiseUiOnlyPropertyChanged(string propertyName)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
+
+        private void InitDateSetting(DateSetting current)
+        {
+            DateSetting effective = (current == null || string.IsNullOrEmpty(current.Format)) ? DateSetting.Short : current;
+            _dateSetting = effective;
+
+            if (DateSetting.IsBuiltInPreset(effective.Format))
+            {
+                _selectedDateSetting = DateSettingItems.FirstOrDefault(d => d.Equals(effective)) ?? DateSetting.Short;
+                _isCustomDateFormat = false;
+                _customDateFormat = string.Equals(effective.Format, DateSetting.Disabled.Format, StringComparison.Ordinal)
+                    ? DateSetting.DayFirstFull.Format
+                    : effective.Format;
+            }
+            else
+            {
+                _selectedDateSetting = DateSetting.Custom;
+                _isCustomDateFormat = true;
+                _customDateFormat = effective.Format;
+            }
+
+            ApplyCustomDateFormat(_customDateFormat, updateDateSetting: false);
+        }
+
+        private void ApplyCustomDateFormat(string candidate, bool updateDateSetting)
+        {
+            if (DateSetting.TryFormatDate(DateTime.Today, candidate, out string preview))
+            {
+                _isCustomDateFormatValid = true;
+                _customDatePreview = preview;
+                RaiseUiOnlyPropertyChanged(nameof(IsCustomDateFormatValid));
+                RaiseUiOnlyPropertyChanged(nameof(CustomDatePreview));
+
+                if (updateDateSetting && _isCustomDateFormat)
+                {
+                    DateSetting = new DateSetting(candidate);
+                }
+            }
+            else
+            {
+                _isCustomDateFormatValid = false;
+                string prevPreview = (_dateSetting != null && !_dateSetting.Equals(DateSetting.Disabled))
+                    ? _dateSetting.FormatDate(DateTime.Today)
+                    : string.Empty;
+                _customDatePreview = string.IsNullOrEmpty(prevPreview)
+                    ? Resources.SettingsDateFormatCustomInvalid
+                    : $"{Resources.SettingsDateFormatCustomInvalid} ({prevPreview})";
+                RaiseUiOnlyPropertyChanged(nameof(IsCustomDateFormatValid));
+                RaiseUiOnlyPropertyChanged(nameof(CustomDatePreview));
+            }
+        }
+
         private DateSetting _dateSetting { get; set; }
 
         public DateSetting DateSetting
@@ -1779,9 +2530,116 @@ namespace SidebarDiagnostics.Models
             }
             set
             {
-                _dateSetting = value;
+                DateSetting next = (value == null || string.IsNullOrEmpty(value.Format)) ? DateSetting.Short : value;
+                if (Equals(_dateSetting, next))
+                {
+                    return;
+                }
+
+                _dateSetting = next;
 
                 NotifyPropertyChanged("DateSetting");
+            }
+        }
+
+        private DateSetting _selectedDateSetting { get; set; }
+
+        public DateSetting SelectedDateSetting
+        {
+            get
+            {
+                return _selectedDateSetting;
+            }
+            set
+            {
+                DateSetting next = value ?? DateSetting.Short;
+                if (Equals(_selectedDateSetting, next))
+                {
+                    return;
+                }
+
+                _selectedDateSetting = next;
+                RaiseUiOnlyPropertyChanged(nameof(SelectedDateSetting));
+
+                if (_selectedDateSetting.Equals(DateSetting.Custom))
+                {
+                    _isCustomDateFormat = true;
+                    RaiseUiOnlyPropertyChanged(nameof(IsCustomDateFormat));
+
+                    if (string.IsNullOrWhiteSpace(_customDateFormat))
+                    {
+                        _customDateFormat = (_dateSetting != null && !_dateSetting.Equals(DateSetting.Disabled) && !string.IsNullOrWhiteSpace(_dateSetting.Format))
+                            ? _dateSetting.Format
+                            : DateSetting.DayFirstFull.Format;
+                        RaiseUiOnlyPropertyChanged(nameof(CustomDateFormat));
+                    }
+
+                    ApplyCustomDateFormat(_customDateFormat, updateDateSetting: _dateSetting == null || _dateSetting.Equals(DateSetting.Disabled));
+                }
+                else
+                {
+                    _isCustomDateFormat = false;
+                    RaiseUiOnlyPropertyChanged(nameof(IsCustomDateFormat));
+
+                    if (!string.Equals(_selectedDateSetting.Format, DateSetting.Disabled.Format, StringComparison.Ordinal))
+                    {
+                        _customDateFormat = _selectedDateSetting.Format;
+                        RaiseUiOnlyPropertyChanged(nameof(CustomDateFormat));
+                    }
+
+                    DateSetting = _selectedDateSetting;
+                }
+            }
+        }
+
+        private bool _isCustomDateFormat { get; set; }
+
+        public bool IsCustomDateFormat
+        {
+            get
+            {
+                return _isCustomDateFormat;
+            }
+        }
+
+        private string _customDateFormat { get; set; }
+
+        public string CustomDateFormat
+        {
+            get
+            {
+                return _customDateFormat;
+            }
+            set
+            {
+                if (string.Equals(_customDateFormat, value, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _customDateFormat = value;
+                RaiseUiOnlyPropertyChanged(nameof(CustomDateFormat));
+                ApplyCustomDateFormat(value, updateDateSetting: true);
+            }
+        }
+
+        private string _customDatePreview { get; set; }
+
+        public string CustomDatePreview
+        {
+            get
+            {
+                return _customDatePreview;
+            }
+        }
+
+        private bool _isCustomDateFormatValid { get; set; } = true;
+
+        public bool IsCustomDateFormatValid
+        {
+            get
+            {
+                return _isCustomDateFormatValid;
             }
         }
 

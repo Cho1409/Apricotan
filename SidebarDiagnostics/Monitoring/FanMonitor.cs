@@ -53,6 +53,17 @@ namespace SidebarDiagnostics.Monitoring
         public override void Update()
         {
             float? rpm = _sensor?.Value;
+            float? control = _showControl ? _controlSensor?.Value : null;
+
+            if (_hasLastReading && rpm == _lastRpm && control == _lastControl)
+            {
+                return;
+            }
+
+            _hasLastReading = true;
+            _lastRpm = rpm;
+            _lastControl = control;
+
             IsVisible = ShouldShowFan(rpm, _hideStopped);
 
             if (rpm.HasValue)
@@ -60,7 +71,7 @@ namespace SidebarDiagnostics.Monitoring
                 double val = rpm.Value;
                 Value = val;
                 nValue = val;
-                Text = FormatFanText(val, _round, Append, _showControl, _controlSensor?.Value);
+                Text = FormatFanText(val, _round, Append, _showControl, control);
             }
             else
             {
@@ -186,6 +197,12 @@ namespace SidebarDiagnostics.Monitoring
         private bool _hideStopped { get; set; }
 
         private bool _showControl { get; set; }
+
+        private bool _hasLastReading;
+
+        private float? _lastRpm;
+
+        private float? _lastControl;
 
         private bool _disposed { get; set; } = false;
     }

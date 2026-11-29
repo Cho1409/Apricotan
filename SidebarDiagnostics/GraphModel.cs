@@ -16,6 +16,7 @@ namespace SidebarDiagnostics.Models
     {
         public GraphModel()
         {
+            _uiNotifyKey = "GraphModel:" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this) + ":nValue";
             PlotModel = NewPlotModel();
         }
 
@@ -175,16 +176,13 @@ namespace SidebarDiagnostics.Models
 
         public void NotifyPropertyChanged(string propertyName)
         {
-            if (PropertyChanged == null)
+            PropertyChangedEventHandler handler = PropertyChanged;
+            if (handler == null)
             {
                 return;
             }
 
-            UiNotify.Post(this, propertyName, () =>
-            {
-                var _h = PropertyChanged;
-                if (_h != null) _h(this, new PropertyChangedEventArgs(propertyName));
-            });
+            UiNotify.PostPropertyChanged(this, handler, propertyName);
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -257,7 +255,7 @@ namespace SidebarDiagnostics.Models
 
             if (!App.Current.Dispatcher.CheckAccess())
             {
-                UiNotify.Post(sender, "GraphModel:" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this) + ":" + e.PropertyName, () => Metric_PropertyChanged(sender, e));
+                UiNotify.Post(sender, _uiNotifyKey, () => Metric_PropertyChanged(sender, e));
                 return;
             }
 
@@ -506,6 +504,8 @@ namespace SidebarDiagnostics.Models
         }
 
         private Dictionary<iMetric, LineSeries> _data { get; set; }
+
+        private readonly string _uiNotifyKey;
 
         private bool _disposed { get; set; } = false;
     }

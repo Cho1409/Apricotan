@@ -49,9 +49,15 @@ namespace SidebarDiagnostics.Devices
         private CancellationTokenSource _loopCts;
         private Task _loopTask;
         private CancellationTokenSource _debounceCts;
+        private long _snapshotVersion;
         private volatile bool _panelVisible;
+        private volatile bool _paused;
         private volatile bool _wgiHooked;
         private volatile bool _disposed;
+
+        public long SnapshotVersion => Volatile.Read(ref _snapshotVersion);
+
+        public bool IsPaused => _paused;
 
         public event Action<IReadOnlyList<DeviceBatteryReading>> DevicesUpdated;
 
@@ -105,10 +111,37 @@ namespace SidebarDiagnostics.Devices
         {
             bool changed = _panelVisible != visible;
             _panelVisible = visible;
-            if (changed && visible)
+            if (changed && visible && !_paused)
             {
                 SignalWake();
             }
+        }
+
+        public void Pause()
+        {
+            if (_paused)
+            {
+                return;
+            }
+
+            _paused = true;
+
+            CancellationTokenSource prevCts = Interlocked.Exchange(ref _debounceCts, null);
+            try { prevCts?.Cancel(); } catch { }
+            try { prevCts?.Dispose(); } catch { }
+
+            SignalWake();
+        }
+
+        public void Resume()
+        {
+            if (!_paused)
+            {
+                return;
+            }
+
+            _paused = false;
+            SignalWake();
         }
 
         public void Start()
@@ -148,7 +181,7 @@ namespace SidebarDiagnostics.Devices
 
         public void NotifyDeviceChanged()
         {
-            if (_disposed)
+            if (_disposed || _paused)
             {
                 return;
             }
@@ -277,6 +310,7 @@ namespace SidebarDiagnostics.Devices
                 }
 
                 _latestReadings = merged.Select(r => r.Clone()).ToArray();
+                Interlocked.Increment(ref _snapshotVersion);
                 snapshotCopy = _latestReadings.Select(r => r.Clone()).ToArray();
             }
 
@@ -308,6 +342,19 @@ namespace SidebarDiagnostics.Devices
 
             while (!cancellationToken.IsCancellationRequested)
             {
+                if (_paused)
+                {
+                    try
+                    {
+                        await _wakeSignal.WaitAsync(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
+                    continue;
+                }
+
                 try
                 {
                     await PollNowAsync(cancellationToken).ConfigureAwait(false);
@@ -319,6 +366,11 @@ namespace SidebarDiagnostics.Devices
                 catch (Exception ex)
                 {
                     _logError?.Invoke("DeviceBatteryService loop error: " + DeviceBatteryIdentity.SanitizeLogText(ex.Message));
+                }
+
+                if (_paused)
+                {
+                    continue;
                 }
 
                 TimeSpan interval = _panelVisible ? VisiblePanelPollInterval : NormalPollInterval;

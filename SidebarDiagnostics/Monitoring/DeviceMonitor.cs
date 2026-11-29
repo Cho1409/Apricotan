@@ -140,6 +140,7 @@ namespace SidebarDiagnostics.Monitoring
 
         private readonly DeviceMetric[] _deviceMetrics;
         private readonly bool _subscribed;
+        private long _lastSnapshotVersion = -1;
         private bool _disposed;
 
         public DeviceMonitor(DeviceMetric[] metrics, bool subscribeToService = true)
@@ -151,6 +152,7 @@ namespace SidebarDiagnostics.Monitoring
 
             if (subscribeToService)
             {
+                _lastSnapshotVersion = DeviceBatteryService.Instance.SnapshotVersion;
                 ApplySnapshot(DeviceBatteryService.Instance.GetSnapshot());
                 DeviceBatteryService.Instance.DevicesUpdated += OnDevicesUpdated;
                 DeviceBatteryService.Instance.SetPanelVisible(true);
@@ -175,10 +177,19 @@ namespace SidebarDiagnostics.Monitoring
 
         public override void Update()
         {
-            if (_subscribed)
+            if (!_subscribed)
             {
-                ApplySnapshot(DeviceBatteryService.Instance.GetSnapshot());
+                return;
             }
+
+            long version = DeviceBatteryService.Instance.SnapshotVersion;
+            if (version == _lastSnapshotVersion)
+            {
+                return;
+            }
+
+            _lastSnapshotVersion = version;
+            ApplySnapshot(DeviceBatteryService.Instance.GetSnapshot());
         }
 
         private void OnDevicesUpdated(IReadOnlyList<DeviceBatteryReading> snapshot)
@@ -188,28 +199,32 @@ namespace SidebarDiagnostics.Monitoring
                 return;
             }
 
+            _lastSnapshotVersion = DeviceBatteryService.Instance.SnapshotVersion;
             ApplySnapshot(snapshot);
         }
 
-        private void ApplySnapshot(IReadOnlyList<DeviceBatteryReading> snapshot)
+        public void ApplySnapshot(IReadOnlyList<DeviceBatteryReading> snapshot)
         {
-            Dictionary<string, DeviceBatteryReading> byId = new Dictionary<string, DeviceBatteryReading>(StringComparer.OrdinalIgnoreCase);
-            if (snapshot != null)
+            int snapshotCount = snapshot?.Count ?? 0;
+
+            for (int i = 0; i < _deviceMetrics.Length; i++)
             {
-                foreach (DeviceBatteryReading reading in snapshot)
+                DeviceMetric metric = _deviceMetrics[i];
+                DeviceBatteryReading match = null;
+
+                for (int j = 0; j < snapshotCount; j++)
                 {
-                    if (reading != null && !string.IsNullOrEmpty(reading.Id))
+                    DeviceBatteryReading candidate = snapshot[j];
+                    if (candidate != null && string.Equals(candidate.Id, metric.DeviceId, StringComparison.OrdinalIgnoreCase))
                     {
-                        byId[reading.Id] = reading;
+                        match = candidate;
                     }
                 }
+
+                metric.ApplyReading(match);
             }
 
-            foreach (DeviceMetric metric in _deviceMetrics)
-            {
-                byId.TryGetValue(metric.DeviceId, out DeviceBatteryReading reading);
-                metric.ApplyReading(reading);
-            }
+            RefreshHasVisibleContent();
         }
 
         public static HardwareConfig[] DiscoverDevices()

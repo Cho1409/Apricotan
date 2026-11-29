@@ -163,6 +163,69 @@ namespace SidebarDiagnostics.Windows
 
         [DllImport("user32.dll")]
         internal static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
+
+        [DllImport("gdi32.dll")]
+        internal static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int cx, int cy);
+
+        [DllImport("gdi32.dll")]
+        internal static extern IntPtr CreateRectRgn(int x1, int y1, int x2, int y2);
+
+        [DllImport("gdi32.dll")]
+        internal static extern int CombineRgn(IntPtr hrgnDst, IntPtr hrgnSrc1, IntPtr hrgnSrc2, int iMode);
+
+        [DllImport("gdi32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool DeleteObject(IntPtr hObject);
+
+        [DllImport("gdi32.dll")]
+        internal static extern int GetRgnBox(IntPtr hrgn, out RECT lprc);
+
+        [DllImport("gdi32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool PtInRegion(IntPtr hrgn, int x, int y);
+
+        [DllImport("user32.dll")]
+        internal static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, [MarshalAs(UnmanagedType.Bool)] bool bRedraw);
+
+        [DllImport("user32.dll")]
+        internal static extern int GetWindowRgn(IntPtr hWnd, IntPtr hRgn);
+    }
+
+    public readonly struct GlassRegionRect : IEquatable<GlassRegionRect>
+    {
+        public int Left { get; }
+        public int Top { get; }
+        public int Right { get; }
+        public int Bottom { get; }
+        public int CornerRadiusX { get; }
+        public int CornerRadiusY { get; }
+
+        public int Width => Right - Left;
+        public int Height => Bottom - Top;
+
+        public GlassRegionRect(int left, int top, int right, int bottom, int cornerRadiusX, int cornerRadiusY)
+        {
+            Left = left;
+            Top = top;
+            Right = right;
+            Bottom = bottom;
+            CornerRadiusX = cornerRadiusX;
+            CornerRadiusY = cornerRadiusY;
+        }
+
+        public bool Equals(GlassRegionRect other)
+        {
+            return Left == other.Left &&
+                   Top == other.Top &&
+                   Right == other.Right &&
+                   Bottom == other.Bottom &&
+                   CornerRadiusX == other.CornerRadiusX &&
+                   CornerRadiusY == other.CornerRadiusY;
+        }
+
+        public override bool Equals(object obj) => obj is GlassRegionRect other && Equals(other);
+
+        public override int GetHashCode() => HashCode.Combine(Left, Top, Right, Bottom, CornerRadiusX, CornerRadiusY);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -259,8 +322,9 @@ namespace SidebarDiagnostics.Windows
         {
             if (eventType == EVENT_SYSTEM_FOREGROUND || eventType == EVENT_SYSTEM_MINIMIZESTART || eventType == EVENT_SYSTEM_MINIMIZEEND)
             {
-                if (_sidebar == null)
+                if (_sidebar == null || _sidebar.Visibility != Visibility.Visible)
                 {
+                    _watchdog?.Stop();
                     return;
                 }
 
@@ -325,8 +389,9 @@ namespace SidebarDiagnostics.Windows
         {
             try
             {
-                if (_sidebar == null || !_sidebarHwnd.HasValue)
+                if (_sidebar == null || !_sidebarHwnd.HasValue || _sidebar.Visibility != Visibility.Visible)
                 {
+                    _watchdog?.Stop();
                     return;
                 }
 
@@ -1403,6 +1468,12 @@ namespace SidebarDiagnostics.Windows
 
                 SizeToContent = _autosize;
             }
+
+            OnScaleUpdated();
+        }
+
+        protected virtual void OnScaleUpdated()
+        {
         }
 
         private void DPIAwareWindow_Loaded(object sender, RoutedEventArgs e)
@@ -1964,6 +2035,84 @@ namespace SidebarDiagnostics.Windows
             accent.AccentState = 0; // ACCENT_DISABLED
 
             ApplyAccent(_hwnd, accent);
+        }
+
+        private const int RGN_OR = 2;
+
+        // Builds a single GDI region equal to the union of rounded rectangles in device pixels.
+        // Caller owns the returned HRGN and must either pass it to a successful SetWindowRgn
+        // or free it with NativeMethods.DeleteObject.
+        public static IntPtr BuildCombinedRoundRectRegion(IReadOnlyList<GlassRegionRect> rects)
+        {
+            if (rects == null || rects.Count == 0)
+            {
+                return IntPtr.Zero;
+            }
+
+            IntPtr combined = IntPtr.Zero;
+
+            for (int i = 0; i < rects.Count; i++)
+            {
+                GlassRegionRect r = rects[i];
+                if (r.Right <= r.Left || r.Bottom <= r.Top)
+                {
+                    continue;
+                }
+
+                int ellipseW = Math.Max(0, Math.Min(r.Width, r.CornerRadiusX * 2));
+                int ellipseH = Math.Max(0, Math.Min(r.Height, r.CornerRadiusY * 2));
+                IntPtr part = NativeMethods.CreateRoundRectRgn(r.Left, r.Top, r.Right, r.Bottom, ellipseW, ellipseH);
+                if (part == IntPtr.Zero)
+                {
+                    continue;
+                }
+
+                if (combined == IntPtr.Zero)
+                {
+                    combined = part;
+                }
+                else
+                {
+                    NativeMethods.CombineRgn(combined, combined, part, RGN_OR);
+                    NativeMethods.DeleteObject(part);
+                }
+            }
+
+            return combined;
+        }
+
+        public bool ApplyWindowRegion(IReadOnlyList<GlassRegionRect> rects)
+        {
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            IntPtr hRgn = BuildCombinedRoundRectRegion(rects);
+            if (hRgn == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            int result = NativeMethods.SetWindowRgn(hwnd, hRgn, true);
+            if (result == 0)
+            {
+                // SetWindowRgn failed: Windows did not take ownership, so we must free it.
+                NativeMethods.DeleteObject(hRgn);
+                return false;
+            }
+
+            return true;
+        }
+
+        public void ResetWindowRegion()
+        {
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero)
+            {
+                NativeMethods.SetWindowRgn(hwnd, IntPtr.Zero, true);
+            }
         }
 
         private static void ApplyAccent(IntPtr hwnd, AccentPolicy accent)

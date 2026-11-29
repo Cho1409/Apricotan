@@ -21,9 +21,9 @@
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Background" Value="#26FFFFFF" />
-            <Setter Property="BorderBrush" Value="#33FFFFFF" />
-            <Setter Property="Foreground" Value="#F5F5F5" />
+            <Setter Property="Background" Value="{DynamicResource DevicePromptButtonBg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DevicePromptButtonBorder}" />
+            <Setter Property="Foreground" Value="{DynamicResource DevicePromptText}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
@@ -49,28 +49,28 @@
         </Style>
 
         <Style x:Key="PromptPrimaryButton" TargetType="{x:Type Button}" BasedOn="{StaticResource PromptButtonBase}">
-            <Setter Property="Background" Value="#0067C0" />
-            <Setter Property="BorderBrush" Value="#1A82DA" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource DevicePromptPrimaryBg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DevicePromptPrimaryBorder}" />
+            <Setter Property="Foreground" Value="{DynamicResource DevicePromptPrimaryFg}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
         <Style x:Key="PromptSubtleButton" TargetType="{x:Type Button}" BasedOn="{StaticResource PromptButtonBase}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="Foreground" Value="#BDBDBD" />
+            <Setter Property="Foreground" Value="{DynamicResource DevicePromptSubtleText}" />
             <Setter Property="Padding" Value="6,6" />
         </Style>
     </Window.Resources>
 
     <Border Margin="8"
-            Background="#EB1F1F1F"
-            BorderBrush="#3DFFFFFF"
+            Background="{DynamicResource DevicePromptBg}"
+            BorderBrush="{DynamicResource DevicePromptBorder}"
             BorderThickness="1"
             CornerRadius="8"
             Padding="14,12">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.45" Color="#000000" />
+            <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.35" Color="#000000" />
         </Border.Effect>
         <StackPanel>
             <DockPanel LastChildFill="True">
@@ -80,17 +80,17 @@
                            Margin="8,1,0,0"
                            FontSize="12"
                            FontWeight="SemiBold"
-                           Foreground="#60CDFF" />
+                           Foreground="{DynamicResource DevicePromptBadgeText}" />
                 <TextBlock x:Name="KindIcon"
                            DockPanel.Dock="Left"
                            FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                            FontSize="16"
-                           Foreground="#FFFFFF"
+                           Foreground="{DynamicResource DevicePromptText}"
                            VerticalAlignment="Top"
                            Margin="0,1,10,0" />
                 <TextBlock x:Name="MessageText"
                            FontSize="12.5"
-                           Foreground="#F5F5F5"
+                           Foreground="{DynamicResource DevicePromptText}"
                            TextWrapping="Wrap"
                            LineHeight="17" />
             </DockPanel>

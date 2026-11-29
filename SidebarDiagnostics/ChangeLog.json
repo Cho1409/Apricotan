@@ -3,7 +3,19 @@
     "Version": "4.6.0",
     "Changes": [
       "New Modern theme, matching the website: cleaner cards with section headlines, slim colour-coded bars, compact AI usage with reset countdowns, and four styles (Frosted glass, Solid, Transparent, Light). Existing users keep the Classic look until they switch in Settings > Layout.",
-      "Modern theme: AI usage bars now use all the free width; on narrow sidebars the bar moves under its label and reset time instead of shrinking."
+      "Modern theme: every AI limit (5-hour, weekly, per model) shows its own percentage and reset time, with a full-width bar underneath like Classic.",
+      "Modern theme: sharper text when the sidebar is scaled up.",
+      "Text shadow can be turned on or off (Settings > Layout).",
+      "Sections with nothing to show are hidden: no empty Devices or AI usage header when no device is connected or no AI service is signed in. They appear automatically when something connects.",
+      "More date formats: day-first, month-first and year-first orders, your Windows regional format, or a custom format.",
+      "Network: each adapter is now clearly separated, and each adapter can show its own set of readings (for example everything for Ethernet, only the IP for others).",
+      "Modern theme: the coloured card accent can be on the left, on the right, a full outline around each card, or off.",
+      "No more loading bar: the sidebar appears instantly with your last layout and fades in live readings. Applying settings now swaps smoothly, and appearance changes apply instantly without reloading.",
+      "Lighter in the background: over 50% lower working-set memory and ~34% lower CPU use while SideMon runs, and nothing polls while the sidebar is hidden, paused, locked, asleep, or the screen is off.",
+      "Settings > Layout reorganised: pick Classic or Modern first, then only the options for that theme are shown, with no contradicting switches.",
+      "New: frosted glass can be applied to each card only, so the desktop shows between cards.",
+      "Dark mode for Settings, dialogs, the tray menu and the installer (follows Windows, or choose Light or Dark).",
+      "Installer: always installs to Program Files\\SideMon, and moves installs out of unusual folders such as Temp."
     ]
   },
   {

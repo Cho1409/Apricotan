@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -49,19 +50,83 @@ namespace SidebarDiagnostics
         {
             public readonly NotifyKey Key;
             public readonly Action Raise;
+            public readonly PropertyChangedEventHandler PropertyHandler;
+            public readonly PropertyChangedEventArgs EventArgs;
 
             public NotifyItem(NotifyKey key, Action raise)
             {
                 Key = key;
                 Raise = raise;
+                PropertyHandler = null;
+                EventArgs = null;
+            }
+
+            public NotifyItem(NotifyKey key, PropertyChangedEventHandler handler, PropertyChangedEventArgs args)
+            {
+                Key = key;
+                Raise = null;
+                PropertyHandler = handler;
+                EventArgs = args;
             }
         }
 
         private static readonly ConcurrentQueue<NotifyItem> _queue = new ConcurrentQueue<NotifyItem>();
         private static readonly ConcurrentDictionary<NotifyKey, byte> _pending = new ConcurrentDictionary<NotifyKey, byte>();
+        private static readonly ConcurrentDictionary<string, PropertyChangedEventArgs> _eventArgsCache = new ConcurrentDictionary<string, PropertyChangedEventArgs>(StringComparer.Ordinal);
         private static readonly ConcurrentDictionary<Type, byte> _loggedExceptionTypes = new ConcurrentDictionary<Type, byte>();
-        private static readonly long _drainSliceTicks = (long)(Stopwatch.Frequency * 0.004);
+        private static readonly long _drainSliceTicks = (long)(Stopwatch.Frequency * 0.012);
         private static int _scheduled;
+        private static Dispatcher _cachedDispatcher;
+        private static Action _cachedDrainAction;
+
+        public static PropertyChangedEventArgs GetEventArgs(string propertyName)
+        {
+            string key = propertyName ?? string.Empty;
+            if (_eventArgsCache.TryGetValue(key, out PropertyChangedEventArgs cached))
+            {
+                return cached;
+            }
+
+            var created = new PropertyChangedEventArgs(propertyName);
+            return _eventArgsCache.GetOrAdd(key, created);
+        }
+
+        public static void PostPropertyChanged(object target, PropertyChangedEventHandler handler, string propertyName)
+        {
+            if (handler == null || target == null)
+            {
+                return;
+            }
+
+            Application app = Application.Current;
+            if (app == null)
+            {
+                return;
+            }
+
+            Dispatcher dispatcher = app.Dispatcher;
+            if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            {
+                return;
+            }
+
+            PropertyChangedEventArgs args = GetEventArgs(propertyName);
+
+            if (dispatcher.CheckAccess())
+            {
+                handler(target, args);
+                return;
+            }
+
+            NotifyKey key = new NotifyKey(target, propertyName);
+            if (!_pending.TryAdd(key, 0))
+            {
+                return;
+            }
+
+            _queue.Enqueue(new NotifyItem(key, handler, args));
+            ScheduleDrain(dispatcher);
+        }
 
         public static void Post(object target, string propertyName, Action raise)
         {
@@ -107,7 +172,20 @@ namespace SidebarDiagnostics
 
             try
             {
-                dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => Drain(dispatcher)));
+                Action action;
+                if (ReferenceEquals(_cachedDispatcher, dispatcher) && _cachedDrainAction != null)
+                {
+                    action = _cachedDrainAction;
+                }
+                else
+                {
+                    Dispatcher captured = dispatcher;
+                    action = () => Drain(captured);
+                    _cachedDispatcher = dispatcher;
+                    _cachedDrainAction = action;
+                }
+
+                dispatcher.BeginInvoke(DispatcherPriority.Background, action);
             }
             catch
             {
@@ -128,7 +206,14 @@ namespace SidebarDiagnostics
 
                     try
                     {
-                        item.Raise();
+                        if (item.PropertyHandler != null)
+                        {
+                            item.PropertyHandler(item.Key.Target, item.EventArgs);
+                        }
+                        else
+                        {
+                            item.Raise?.Invoke();
+                        }
                     }
                     catch (Exception ex)
                     {

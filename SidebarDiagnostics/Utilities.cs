@@ -20,6 +20,7 @@ namespace SidebarDiagnostics.Utilities
         private const string CHANGELOG = "ChangeLog.json";
         private const string ERRORLOG = "error.log";
         private const string USAGECACHE = "usage-cache.json";
+        private const string LAYOUTCACHE = "layout-cache.json";
 
         public static string ChangeLog
         {
@@ -88,6 +89,14 @@ namespace SidebarDiagnostics.Utilities
             get
             {
                 return Path.Combine(LocalApp, USAGECACHE);
+            }
+        }
+
+        public static string LayoutCacheFile
+        {
+            get
+            {
+                return Path.Combine(LocalApp, LAYOUTCACHE);
             }
         }
 
@@ -741,6 +750,7 @@ namespace SidebarDiagnostics.Utilities
         public static void SetDefault()
         {
             Default = Thread.CurrentThread.CurrentUICulture;
+            _systemCulture = CultureInfo.CurrentCulture;
         }
 
         private static bool _languageOverridden;
@@ -779,6 +789,10 @@ namespace SidebarDiagnostics.Utilities
         }
 
         public static CultureInfo Default { get; private set; }
+
+        private static CultureInfo _systemCulture { get; set; }
+
+        public static CultureInfo SystemCulture => _systemCulture ?? CultureInfo.CurrentCulture;
 
         private static string _cachedName { get; set; }
 

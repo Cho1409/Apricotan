@@ -19,6 +19,8 @@ namespace SidebarDiagnostics
         private static readonly SolidColorBrush HotBrush = CreateFrozen(0xFF, 0xFF, 0xB0, 0x2E);
         private static readonly SolidColorBrush CritBrush = CreateFrozen(0xFF, 0xFF, 0x4D, 0x4F);
         private static readonly CubicEase BarEase = CreateFrozenEase();
+        private static readonly ControlTemplate SharedTemplate = CreateSharedTemplate();
+        private static readonly Duration BarAnimDuration = new Duration(TimeSpan.FromMilliseconds(240));
 
         private static SolidColorBrush CreateFrozen(byte a, byte r, byte g, byte b)
         {
@@ -32,6 +34,27 @@ namespace SidebarDiagnostics
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             ease.Freeze();
             return ease;
+        }
+
+        private static ControlTemplate CreateSharedTemplate()
+        {
+            var template = new ControlTemplate(typeof(ModernBar));
+            var trackFactory = new FrameworkElementFactory(typeof(Border), "PART_Track");
+            trackFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+            trackFactory.SetValue(UIElement.ClipToBoundsProperty, true);
+            trackFactory.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding(nameof(TrackBrush)) { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
+            trackFactory.SetBinding(FrameworkElement.HeightProperty, new System.Windows.Data.Binding(nameof(BarHeight)) { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
+
+            var fillFactory = new FrameworkElementFactory(typeof(Border), "PART_Fill");
+            fillFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+            fillFactory.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
+            fillFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Stretch);
+            fillFactory.SetValue(UIElement.RenderTransformOriginProperty, new Point(0, 0.5));
+            trackFactory.AppendChild(fillFactory);
+
+            template.VisualTree = trackFactory;
+            template.Seal();
+            return template;
         }
 
         static ModernBar()
@@ -102,6 +125,10 @@ namespace SidebarDiagnostics
         private Border _track;
         private Border _fill;
         private ScaleTransform _scale;
+        private Brush _lastFillBrush;
+        private DoubleAnimation _anim;
+        private AnimationClock _activeClock;
+        private bool _isAnimating;
         private bool _hasInitialValue;
         private double _lastFraction = -1d;
 
@@ -110,31 +137,50 @@ namespace SidebarDiagnostics
             Focusable = false;
             IsHitTestVisible = false;
             SnapsToDevicePixels = true;
+            Template = SharedTemplate;
+            Unloaded += OnUnloaded;
+            IsVisibleChanged += OnIsVisibleChanged;
+        }
 
-            // Default lightweight template so ModernBar works even without an external style dictionary
-            var template = new ControlTemplate(typeof(ModernBar));
-            var trackFactory = new FrameworkElementFactory(typeof(Border), "PART_Track");
-            trackFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
-            trackFactory.SetValue(UIElement.ClipToBoundsProperty, true);
-            trackFactory.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding(nameof(TrackBrush)) { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
-            trackFactory.SetBinding(FrameworkElement.HeightProperty, new System.Windows.Data.Binding(nameof(BarHeight)) { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+        {
+            StopActiveAnimation(snapToLast: false);
+        }
 
-            var fillFactory = new FrameworkElementFactory(typeof(Border), "PART_Fill");
-            fillFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
-            fillFactory.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
-            fillFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Stretch);
-            fillFactory.SetValue(UIElement.RenderTransformOriginProperty, new Point(0, 0.5));
-            trackFactory.AppendChild(fillFactory);
+        private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (!(bool)e.NewValue)
+            {
+                StopActiveAnimation(snapToLast: true);
+            }
+        }
 
-            template.VisualTree = trackFactory;
-            Template = template;
+        private void StopActiveAnimation(bool snapToLast)
+        {
+            if (_activeClock != null)
+            {
+                _activeClock.Completed -= OnAnimationCompleted;
+                _activeClock = null;
+            }
+
+            if (_isAnimating && _scale != null)
+            {
+                _isAnimating = false;
+                _scale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null);
+                if (snapToLast && _lastFraction >= 0d)
+                {
+                    _scale.ScaleX = _lastFraction;
+                }
+            }
         }
 
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
+            StopActiveAnimation(snapToLast: false);
             _track = GetTemplateChild("PART_Track") as Border;
             _fill = GetTemplateChild("PART_Fill") as Border;
+            _lastFillBrush = null;
             if (_fill != null)
             {
                 _scale = new ScaleTransform(0d, 1d);
@@ -149,6 +195,16 @@ namespace SidebarDiagnostics
             var bar = (ModernBar)d;
             bool isValue = e.Property == ValueProperty;
             bar.UpdateVisual(animate: isValue && bar._hasInitialValue);
+        }
+
+        private void OnAnimationCompleted(object sender, EventArgs e)
+        {
+            if (!ReferenceEquals(sender, _activeClock) || _scale == null)
+            {
+                return;
+            }
+
+            StopActiveAnimation(snapToLast: true);
         }
 
         private void UpdateVisual(bool animate)
@@ -169,37 +225,72 @@ namespace SidebarDiagnostics
 
             // Colour thresholds: red >= AlertThreshold (or 85%), amber >= 70%, otherwise accent
             double redThreshold = AlertThreshold > 0d ? AlertThreshold : 85d;
+            Brush targetBrush;
             if (clamped >= redThreshold)
             {
-                _fill.Background = CritBrush;
+                targetBrush = CritBrush;
             }
             else if (clamped >= 70d)
             {
-                _fill.Background = HotBrush;
+                targetBrush = HotBrush;
             }
             else
             {
-                _fill.Background = AccentBrush ?? Brushes.DeepSkyBlue;
+                targetBrush = AccentBrush ?? Brushes.DeepSkyBlue;
             }
 
-            bool shouldAnimate = animate && Animate && AnimationsEnabled && IsVisible && _lastFraction >= 0d && Math.Abs(fraction - _lastFraction) > 0.002d;
+            if (!ReferenceEquals(_lastFillBrush, targetBrush))
+            {
+                _lastFillBrush = targetBrush;
+                _fill.Background = targetBrush;
+            }
+
+            double delta = _lastFraction >= 0d ? Math.Abs(fraction - _lastFraction) : 1d;
+            if (_hasInitialValue && delta < 0.0005d)
+            {
+                return;
+            }
+
+            // Animate only meaningful visual steps (>= 1% = ~2px) with a short 240 ms / 24 fps
+            // ease that releases its clock on completion so WPF goes completely idle between ticks.
+            bool shouldAnimate = animate && Animate && AnimationsEnabled && IsVisible && _lastFraction >= 0d && delta >= 0.01d;
 
             if (shouldAnimate)
             {
-                var anim = new DoubleAnimation(fraction, TimeSpan.FromMilliseconds(900))
+                double startFraction = _scale.ScaleX;
+                if (_activeClock != null)
                 {
-                    EasingFunction = BarEase
-                };
-                Timeline.SetDesiredFrameRate(anim, 30);
-                _scale.BeginAnimation(ScaleTransform.ScaleXProperty, anim);
+                    _activeClock.Completed -= OnAnimationCompleted;
+                    _activeClock = null;
+                }
+
+                if (_anim == null)
+                {
+                    _anim = new DoubleAnimation
+                    {
+                        Duration = BarAnimDuration,
+                        EasingFunction = BarEase
+                    };
+                    Timeline.SetDesiredFrameRate(_anim, 24);
+                }
+
+                _anim.From = startFraction;
+                _anim.To = fraction;
+                _lastFraction = fraction;
+
+                AnimationClock clock = _anim.CreateClock();
+                clock.Completed += OnAnimationCompleted;
+                _activeClock = clock;
+                _isAnimating = true;
+                _scale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, clock);
             }
             else
             {
-                _scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                StopActiveAnimation(snapToLast: false);
                 _scale.ScaleX = fraction;
+                _lastFraction = fraction;
             }
 
-            _lastFraction = fraction;
             _hasInitialValue = true;
         }
     }
@@ -277,28 +368,67 @@ namespace SidebarDiagnostics
             set { SetValue(ForegroundProperty, value); }
         }
 
+        private string _cachedDisplayText;
+        private FontFamily _cachedFontFamily;
+        private double _cachedFontSize;
+        private FontWeight _cachedFontWeight;
+        private Brush _cachedForeground;
+        private double _cachedDpi;
+        private FormattedText[] _cachedGlyphs;
+        private double _cachedTotalWidth;
+        private double _cachedMaxHeight;
+        private double _cachedTracking;
+
         private string GetDisplayText()
         {
             string s = Text ?? string.Empty;
             return IsUppercase ? s.ToUpper(CultureInfo.CurrentCulture) : s;
         }
 
-        protected override Size MeasureOverride(Size availableSize)
+        private FormattedText[] EnsureGlyphCache(double dpi, out double tracking, out double totalWidth, out double maxHeight)
         {
             string s = GetDisplayText();
-            if (s.Length == 0)
-            {
-                return new Size(0, 0);
-            }
-
             double fontSize = FontSize;
-            double tracking = fontSize * LetterSpacingEm;
-            double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-            var typeface = new Typeface(FontFamily ?? SystemFonts.MessageFontFamily, FontStyles.Normal, FontWeight, FontStretches.Normal);
+            tracking = fontSize * LetterSpacingEm;
+            FontFamily ff = FontFamily ?? SystemFonts.MessageFontFamily;
+            FontWeight fw = FontWeight;
             Brush fg = Foreground ?? Brushes.White;
 
-            double totalWidth = 0d;
-            double maxHeight = 0d;
+            if (_cachedGlyphs != null &&
+                string.Equals(_cachedDisplayText, s, StringComparison.Ordinal) &&
+                ReferenceEquals(_cachedFontFamily, ff) &&
+                _cachedFontSize == fontSize &&
+                _cachedFontWeight == fw &&
+                ReferenceEquals(_cachedForeground, fg) &&
+                _cachedDpi == dpi &&
+                _cachedTracking == tracking)
+            {
+                totalWidth = _cachedTotalWidth;
+                maxHeight = _cachedMaxHeight;
+                return _cachedGlyphs;
+            }
+
+            if (s.Length == 0)
+            {
+                _cachedDisplayText = s;
+                _cachedFontFamily = ff;
+                _cachedFontSize = fontSize;
+                _cachedFontWeight = fw;
+                _cachedForeground = fg;
+                _cachedDpi = dpi;
+                _cachedTracking = tracking;
+                _cachedGlyphs = Array.Empty<FormattedText>();
+                _cachedTotalWidth = 0d;
+                _cachedMaxHeight = 0d;
+                totalWidth = 0d;
+                maxHeight = 0d;
+                return _cachedGlyphs;
+            }
+
+            var typeface = new Typeface(ff, FontStyles.Normal, fw, FontStretches.Normal);
+            var glyphs = new FormattedText[s.Length];
+            totalWidth = 0d;
+            maxHeight = 0d;
 
             for (int i = 0; i < s.Length; i++)
             {
@@ -311,6 +441,7 @@ namespace SidebarDiagnostics
                     fg,
                     dpi);
 
+                glyphs[i] = ft;
                 totalWidth += ft.WidthIncludingTrailingWhitespace;
                 if (i < s.Length - 1)
                 {
@@ -322,43 +453,112 @@ namespace SidebarDiagnostics
                 }
             }
 
+            _cachedDisplayText = s;
+            _cachedFontFamily = ff;
+            _cachedFontSize = fontSize;
+            _cachedFontWeight = fw;
+            _cachedForeground = fg;
+            _cachedDpi = dpi;
+            _cachedTracking = tracking;
+            _cachedGlyphs = glyphs;
+            _cachedTotalWidth = totalWidth;
+            _cachedMaxHeight = maxHeight;
+            return glyphs;
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            FormattedText[] glyphs = EnsureGlyphCache(dpi, out _, out double totalWidth, out double maxHeight);
+            if (glyphs.Length == 0)
+            {
+                return new Size(0, 0);
+            }
+
             return new Size(Math.Min(availableSize.Width, totalWidth), maxHeight);
+        }
+
+        private void GetEffectivePixelTransform(DpiScale dpi, out double scaleX, out double scaleY, out double originX, out double originY)
+        {
+            double dpiX = dpi.DpiScaleX > 0d ? dpi.DpiScaleX : 1d;
+            double dpiY = dpi.DpiScaleY > 0d ? dpi.DpiScaleY : 1d;
+            scaleX = dpiX;
+            scaleY = dpiY;
+            originX = 0d;
+            originY = 0d;
+
+            Visual root = PresentationSource.FromVisual(this)?.RootVisual;
+            if (root == null)
+            {
+                DependencyObject cur = this;
+                while (cur != null)
+                {
+                    DependencyObject parent = VisualTreeHelper.GetParent(cur);
+                    if (parent == null)
+                    {
+                        root = cur as Visual;
+                        break;
+                    }
+                    cur = parent;
+                }
+            }
+
+            if (root != null && root != this)
+            {
+                try
+                {
+                    GeneralTransform gt = TransformToAncestor(root);
+                    Point p0 = gt.Transform(new Point(0d, 0d));
+                    Point px = gt.Transform(new Point(1d, 0d));
+                    Point py = gt.Transform(new Point(0d, 1d));
+
+                    double sx = Math.Sqrt((px.X - p0.X) * (px.X - p0.X) + (px.Y - p0.Y) * (px.Y - p0.Y));
+                    double sy = Math.Sqrt((py.X - p0.X) * (py.X - p0.X) + (py.Y - p0.Y) * (py.Y - p0.Y));
+                    if (sx > 0.01d && !double.IsNaN(sx) && !double.IsInfinity(sx))
+                    {
+                        scaleX = sx * dpiX;
+                        originX = p0.X * dpiX;
+                    }
+                    if (sy > 0.01d && !double.IsNaN(sy) && !double.IsInfinity(sy))
+                    {
+                        scaleY = sy * dpiY;
+                        originY = p0.Y * dpiY;
+                    }
+                }
+                catch
+                {
+                    // Fall back to monitor DPI scale when not connected to a visual root
+                }
+            }
         }
 
         protected override void OnRender(DrawingContext drawingContext)
         {
-            string s = GetDisplayText();
-            if (s.Length == 0)
+            DpiScale dpiScale = VisualTreeHelper.GetDpi(this);
+            double dpi = dpiScale.PixelsPerDip;
+            FormattedText[] glyphs = EnsureGlyphCache(dpi, out double tracking, out _, out _);
+            if (glyphs.Length == 0)
             {
                 return;
             }
 
-            double fontSize = FontSize;
-            double tracking = fontSize * LetterSpacingEm;
-            double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-            var typeface = new Typeface(FontFamily ?? SystemFonts.MessageFontFamily, FontStyles.Normal, FontWeight, FontStretches.Normal);
-            Brush fg = Foreground ?? Brushes.White;
+            GetEffectivePixelTransform(dpiScale, out double effScaleX, out double effScaleY, out double originX, out double originY);
+            double snappedY = (Math.Round(originY) - originY) / effScaleY;
 
             double x = 0d;
             double maxWidth = ActualWidth;
 
-            for (int i = 0; i < s.Length; i++)
+            for (int i = 0; i < glyphs.Length; i++)
             {
-                var ft = new FormattedText(
-                    s[i].ToString(),
-                    CultureInfo.CurrentCulture,
-                    FlowDirection.LeftToRight,
-                    typeface,
-                    fontSize,
-                    fg,
-                    dpi);
+                FormattedText ft = glyphs[i];
 
                 if (maxWidth > 0 && x + ft.WidthIncludingTrailingWhitespace > maxWidth + 0.5)
                 {
                     break;
                 }
 
-                drawingContext.DrawText(ft, new Point(x, 0d));
+                double snappedX = (Math.Round(originX + x * effScaleX) - originX) / effScaleX;
+                drawingContext.DrawText(ft, new Point(snappedX, snappedY));
                 x += ft.WidthIncludingTrailingWhitespace + tracking;
             }
         }
@@ -376,6 +576,7 @@ namespace SidebarDiagnostics
         public double MinBarWidth { get; set; } = 64;
         public double MaxLabelWidth { get; set; } = 56;
         public double BarRowGap { get; set; } = 2;
+        public bool AlwaysStacked { get; set; } = true;
 
         private bool _stacked;
 
@@ -391,11 +592,33 @@ namespace SidebarDiagnostics
             double rw = reset.DesiredSize.Width;
             double textH = Math.Max(label.DesiredSize.Height, reset.DesiredSize.Height);
 
-            double inline = width - lw - rw - Gap * 2;
-            _stacked = inline < MinBarWidth;
+            // Owner: AI quota bars are always full width (like Classic), never a short inline bar.
+            // Skip ResetReserve FormattedText allocation completely when AlwaysStacked is true.
+            double inline = 0d;
+            if (AlwaysStacked)
+            {
+                _stacked = true;
+            }
+            else
+            {
+                inline = width - MaxLabelWidth - ResetReserve(reset) - Gap * 2;
+                _stacked = inline < MinBarWidth;
+            }
             bar.Measure(new Size(_stacked ? width : Math.Max(0, inline), double.PositiveInfinity));
             double h = _stacked ? textH + BarRowGap + bar.DesiredSize.Height + 1 : Math.Max(textH, bar.DesiredSize.Height);
             return new Size(width, h);
+        }
+
+        private static double ResetReserve(UIElement reset)
+        {
+            if (reset is TextBlock tb)
+            {
+                var ft = new FormattedText("88d 88h", CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                    new Typeface(tb.FontFamily, tb.FontStyle, tb.FontWeight, tb.FontStretch), tb.FontSize, Brushes.Black,
+                    VisualTreeHelper.GetDpi(tb).PixelsPerDip);
+                return Math.Max(ft.WidthIncludingTrailingWhitespace, reset.DesiredSize.Width);
+            }
+            return reset.DesiredSize.Width;
         }
 
         protected override Size ArrangeOverride(Size final)
@@ -435,6 +658,229 @@ namespace SidebarDiagnostics
             return Framework.Settings.Instance.SidebarTheme == Framework.SidebarTheme.Modern
                 ? ModernTemplate ?? ClassicTemplate
                 : ClassicTemplate;
+        }
+    }
+
+    // One shared animated LinearGradientBrush for all skeleton placeholders during startup.
+    // Runs at low FPS (24 fps) ONLY while skeletons are visible; Stop() clears the animation
+    // immediately as soon as real sensor data arrives or the sidebar is hidden/paused.
+    public sealed class SkeletonShimmer : System.ComponentModel.INotifyPropertyChanged
+    {
+        public static SkeletonShimmer Instance { get; } = new SkeletonShimmer();
+
+        private readonly TranslateTransform _transform = new TranslateTransform();
+        private LinearGradientBrush _brush;
+        private bool _isRunning;
+        private bool _isLight;
+        private bool _isTransparent;
+
+        private SkeletonShimmer()
+        {
+            BuildBrush(false, false);
+        }
+
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        public Brush Brush => _brush;
+
+        public bool IsRunning => _isRunning;
+
+        public void UpdateTheme(bool isLight, bool isTransparent)
+        {
+            if (_brush != null && _isLight == isLight && _isTransparent == isTransparent)
+            {
+                return;
+            }
+
+            _isLight = isLight;
+            _isTransparent = isTransparent;
+            BuildBrush(isLight, isTransparent);
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Brush)));
+        }
+
+        private void BuildBrush(bool isLight, bool isTransparent)
+        {
+            Color baseColor;
+            Color highlightColor;
+
+            if (isLight)
+            {
+                baseColor = Color.FromArgb(0x16, 0x1A, 0x1E, 0x25);
+                highlightColor = Color.FromArgb(0x2E, 0x1A, 0x1E, 0x25);
+            }
+            else if (isTransparent)
+            {
+                baseColor = Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF);
+                highlightColor = Color.FromArgb(0x4C, 0xFF, 0xFF, 0xFF);
+            }
+            else
+            {
+                baseColor = Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF);
+                highlightColor = Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF);
+            }
+
+            var stops = new GradientStopCollection
+            {
+                new GradientStop(baseColor, 0.0),
+                new GradientStop(highlightColor, 0.5),
+                new GradientStop(baseColor, 1.0)
+            };
+
+            _brush = new LinearGradientBrush(stops, new Point(0, 0.5), new Point(1, 0.5))
+            {
+                SpreadMethod = GradientSpreadMethod.Pad,
+                RelativeTransform = _transform
+            };
+        }
+
+        public void Start()
+        {
+            if (_isRunning)
+            {
+                return;
+            }
+
+            if (!SystemParameters.ClientAreaAnimation || !ModernBar.AnimationsEnabled)
+            {
+                _transform.BeginAnimation(TranslateTransform.XProperty, null);
+                _transform.X = 0d;
+                _isRunning = false;
+                return;
+            }
+
+            var anim = new DoubleAnimation(-1.0d, 2.0d, TimeSpan.FromMilliseconds(1400))
+            {
+                RepeatBehavior = RepeatBehavior.Forever
+            };
+            Timeline.SetDesiredFrameRate(anim, 24);
+            _transform.BeginAnimation(TranslateTransform.XProperty, anim);
+            _isRunning = true;
+        }
+
+        public void Stop()
+        {
+            if (!_isRunning && _transform.X == 0d)
+            {
+                return;
+            }
+
+            _transform.BeginAnimation(TranslateTransform.XProperty, null);
+            _transform.X = 0d;
+            _isRunning = false;
+        }
+    }
+
+    // Attached behaviors for smooth 150 ms section value fade-in and empty-section height collapse.
+    // Respects Windows "reduce motion" (SystemParameters.ClientAreaAnimation) and AnimationsEnabled.
+    public static class SectionTransition
+    {
+        private static readonly CubicEase FadeEase = CreateFrozenEase(EasingMode.EaseOut);
+        private static readonly CubicEase CollapseEase = CreateFrozenEase(EasingMode.EaseInOut);
+
+        private static CubicEase CreateFrozenEase(EasingMode mode)
+        {
+            var ease = new CubicEase { EasingMode = mode };
+            ease.Freeze();
+            return ease;
+        }
+
+        public static readonly DependencyProperty FadeInTokenProperty = DependencyProperty.RegisterAttached(
+            "FadeInToken",
+            typeof(int),
+            typeof(SectionTransition),
+            new PropertyMetadata(0, OnFadeInTokenChanged));
+
+        public static int GetFadeInToken(DependencyObject obj) => (int)obj.GetValue(FadeInTokenProperty);
+
+        public static void SetFadeInToken(DependencyObject obj, int value) => obj.SetValue(FadeInTokenProperty, value);
+
+        public static readonly DependencyProperty IsCollapsingProperty = DependencyProperty.RegisterAttached(
+            "IsCollapsing",
+            typeof(bool),
+            typeof(SectionTransition),
+            new PropertyMetadata(false, OnIsCollapsingChanged));
+
+        public static bool GetIsCollapsing(DependencyObject obj) => (bool)obj.GetValue(IsCollapsingProperty);
+
+        public static void SetIsCollapsing(DependencyObject obj, bool value) => obj.SetValue(IsCollapsingProperty, value);
+
+        private static void OnFadeInTokenChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (!(d is FrameworkElement element))
+            {
+                return;
+            }
+
+            int token = (int)e.NewValue;
+            if (token <= 0)
+            {
+                return;
+            }
+
+            if (!SystemParameters.ClientAreaAnimation || !ModernBar.AnimationsEnabled)
+            {
+                element.BeginAnimation(UIElement.OpacityProperty, null);
+                element.Opacity = 1d;
+                return;
+            }
+
+            element.Opacity = 0d;
+            var anim = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(150))
+            {
+                EasingFunction = FadeEase
+            };
+            Timeline.SetDesiredFrameRate(anim, 30);
+            anim.Completed += (s, args) =>
+            {
+                element.BeginAnimation(UIElement.OpacityProperty, null);
+                element.Opacity = 1d;
+            };
+            element.BeginAnimation(UIElement.OpacityProperty, anim);
+        }
+
+        private static void OnIsCollapsingChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (!(d is FrameworkElement element) || !(bool)e.NewValue)
+            {
+                return;
+            }
+
+            var panel = element.DataContext as Monitoring.MonitorPanel;
+            double currentHeight = element.ActualHeight;
+
+            if (!SystemParameters.ClientAreaAnimation || !ModernBar.AnimationsEnabled || currentHeight <= 1d)
+            {
+                panel?.CompleteCollapse();
+                return;
+            }
+
+            element.ClipToBounds = true;
+            element.Height = currentHeight;
+
+            var heightAnim = new DoubleAnimation(currentHeight, 0d, TimeSpan.FromMilliseconds(150))
+            {
+                EasingFunction = CollapseEase
+            };
+            Timeline.SetDesiredFrameRate(heightAnim, 30);
+
+            var opacityAnim = new DoubleAnimation(element.Opacity, 0d, TimeSpan.FromMilliseconds(150))
+            {
+                EasingFunction = CollapseEase
+            };
+            Timeline.SetDesiredFrameRate(opacityAnim, 30);
+
+            heightAnim.Completed += (s, args) =>
+            {
+                element.BeginAnimation(FrameworkElement.HeightProperty, null);
+                element.BeginAnimation(UIElement.OpacityProperty, null);
+                element.Height = double.NaN;
+                element.Opacity = 1d;
+                element.ClipToBounds = false;
+                panel?.CompleteCollapse();
+            };
+
+            element.BeginAnimation(FrameworkElement.HeightProperty, heightAnim);
+            element.BeginAnimation(UIElement.OpacityProperty, opacityAnim);
         }
     }
 }

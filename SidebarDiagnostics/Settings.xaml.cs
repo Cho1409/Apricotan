@@ -31,6 +31,7 @@ namespace SidebarDiagnostics
         internal Settings(Sidebar sidebar, SettingsRestoreState restore)
         {
             InitializeComponent();
+            AppThemeManager.ApplyToWindow(this, applyLocalPalette: true);
 
             Version _version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
             VersionText.Text = string.Format(Framework.Resources.SettingsUiVersionFormat, _version.Major, _version.Minor, _version.Build);
@@ -42,6 +43,7 @@ namespace SidebarDiagnostics
             }
 
             DataContext = Model = new SettingsModel(sidebar);
+            Model.PropertyChanged += SettingsModel_PropertyChanged;
 
             if (restore != null)
             {
@@ -155,19 +157,10 @@ namespace SidebarDiagnostics
             _lastSelectedTabIndex = SettingsTabControl.SelectedIndex;
 
             bool _cultureChanged = !string.Equals(Model.Culture, Framework.Settings.Instance.Culture, StringComparison.Ordinal);
-
-            // glass, card/bar toggles, theme changes, and culture changes restyle the whole window, so recreate the sidebar
-            bool _reloadNeeded =
-                Model.GlassBackground != Framework.Settings.Instance.GlassBackground ||
-                Model.UseCardStyle != Framework.Settings.Instance.UseCardStyle ||
-                Model.ShowAccentBars != Framework.Settings.Instance.ShowAccentBars ||
-                Model.GlassBlurAmount != Framework.Settings.Instance.GlassBlurAmount ||
-                Model.SidebarTheme != Framework.Settings.Instance.SidebarTheme ||
-                Model.ThemeStyle != Framework.Settings.Instance.ThemeStyle ||
-                Model.GlassBackground ||
-                _cultureChanged;
+            SettingsApplyMode _applyMode = Model.GetApplyMode(Framework.Settings.Instance);
 
             Model.Save();
+            AppThemeManager.ApplyToApplication(Framework.Settings.Instance.AppTheme);
 
             if (_cultureChanged)
             {
@@ -177,7 +170,31 @@ namespace SidebarDiagnostics
 
             App.RefreshFpsOverlay();
 
-            if (_reloadNeeded)
+            if (_applyMode == SettingsApplyMode.None)
+            {
+                return;
+            }
+
+            if (_applyMode == SettingsApplyMode.LiveAppearance)
+            {
+                App.Current?.Sidebar?.ApplyLiveAppearance();
+                return;
+            }
+
+            if (_applyMode == SettingsApplyMode.PositionAndHotkeys)
+            {
+                await App.Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, (Action)(async () =>
+                {
+                    Sidebar _sidebar = App.Current.Sidebar;
+                    if (_sidebar != null)
+                    {
+                        await _sidebar.ApplyPositionAndHotkeysAsync(finalize);
+                    }
+                }));
+                return;
+            }
+
+            if (_applyMode == SettingsApplyMode.SeamlessReload)
             {
                 if (finalize)
                 {
@@ -199,8 +216,8 @@ namespace SidebarDiagnostics
                     return;
                 }
 
-                // Keep Settings visible with a busy overlay until the recreated sidebar is ready,
-                // then replace this window in-place with a fresh one.
+                // Keep Settings visible with a busy overlay until the sidebar finishes reloading,
+                // then replace this window in-place with a fresh one (STAGE 2 restore behaviour).
                 ShowBusyOverlay();
                 App._reloadOpenSettings = false;
                 App.PendingSettingsRestore = CaptureRestoreState();
@@ -225,6 +242,7 @@ namespace SidebarDiagnostics
                 return;
             }
 
+            // SettingsApplyMode.SeamlessReset (MonitorConfig or PollingInterval changed)
             await App.Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, (Action)(async () =>
             {
                 Sidebar _sidebar = App.Current.Sidebar;
@@ -278,6 +296,12 @@ namespace SidebarDiagnostics
             HardwareConfig _hardware = (sender as FrameworkElement).DataContext as HardwareConfig;
 
             MoveItem(OwningHardwareCollection(_hardware), _hardware, 1);
+        }
+
+        private void HardwareResetMetrics_Click(object sender, RoutedEventArgs e)
+        {
+            HardwareConfig _hardware = (sender as FrameworkElement)?.DataContext as HardwareConfig;
+            _hardware?.ResetMetricOverrides();
         }
 
         private ObservableCollection<HardwareConfig> OwningHardwareCollection(HardwareConfig hardware)
@@ -790,8 +814,36 @@ namespace SidebarDiagnostics
             }
         }
 
+        private void SettingsModel_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (Model != null && string.Equals(e.PropertyName, nameof(SettingsModel.AppTheme), StringComparison.Ordinal))
+            {
+                AppThemeManager.ApplyToWindow(this, Model.AppTheme, applyLocalPalette: true);
+            }
+        }
+
+        private System.Windows.Interop.HwndSource _themeHwndSource;
+
+        private IntPtr SettingsThemeWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == AppThemeManager.WM_SETTINGCHANGE)
+            {
+                AppThemeManager.HandleSettingChange(lParam);
+                if (Model != null && Model.AppTheme == Framework.AppTheme.System)
+                {
+                    AppThemeManager.ApplyToWindow(this, Framework.AppTheme.System, applyLocalPalette: true);
+                }
+            }
+
+            return IntPtr.Zero;
+        }
+
                 private void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            _themeHwndSource = System.Windows.Interop.HwndSource.FromVisual(this) as System.Windows.Interop.HwndSource;
+            _themeHwndSource?.AddHook(SettingsThemeWndProc);
+            AppThemeManager.ApplyToWindow(this, Model?.AppTheme, applyLocalPalette: true);
+
             Topmost = true;
             Topmost = false;
             Activate();
@@ -822,9 +874,20 @@ namespace SidebarDiagnostics
         {
             StopReloadTimeout();
 
+            if (_themeHwndSource != null)
+            {
+                _themeHwndSource.RemoveHook(SettingsThemeWndProc);
+                _themeHwndSource = null;
+            }
+
             if (!_replacing && App.PendingSettingsRestore != null && ReferenceEquals(App.PendingSettingsRestore.OldWindow, this))
             {
                 App.PendingSettingsRestore = null;
+            }
+
+            if (Model != null)
+            {
+                Model.PropertyChanged -= SettingsModel_PropertyChanged;
             }
 
             Model?.Detach();

@@ -3200,5 +3200,122 @@ namespace SidebarDiagnostics.Framework {
         public static string UsageModernHeadline {
             get { return ResourceManager.GetString("UsageModernHeadline", resourceCulture); }
         }
+        public static string SettingsUiTextShadowHeader {
+            get { return ResourceManager.GetString("SettingsUiTextShadowHeader", resourceCulture); }
+        }
+        public static string SettingsUiTextShadowDesc {
+            get { return ResourceManager.GetString("SettingsUiTextShadowDesc", resourceCulture); }
+        }
+        public static string SettingsDateFormatSystemShort {
+            get { return ResourceManager.GetString("SettingsDateFormatSystemShort", resourceCulture); }
+        }
+        public static string SettingsDateFormatSystemLong {
+            get { return ResourceManager.GetString("SettingsDateFormatSystemLong", resourceCulture); }
+        }
+        public static string SettingsDateFormatCustom {
+            get { return ResourceManager.GetString("SettingsDateFormatCustom", resourceCulture); }
+        }
+        public static string SettingsDateFormatCustomHeader {
+            get { return ResourceManager.GetString("SettingsDateFormatCustomHeader", resourceCulture); }
+        }
+        public static string SettingsDateFormatCustomDesc {
+            get { return ResourceManager.GetString("SettingsDateFormatCustomDesc", resourceCulture); }
+        }
+        public static string SettingsDateFormatCustomInvalid {
+            get { return ResourceManager.GetString("SettingsDateFormatCustomInvalid", resourceCulture); }
+        }
+        public static string SettingsHardwareMetricsReset {
+            get { return ResourceManager.GetString("SettingsHardwareMetricsReset", resourceCulture); }
+        }
+        public static string SettingsHardwareMetricsResetTooltip {
+            get { return ResourceManager.GetString("SettingsHardwareMetricsResetTooltip", resourceCulture); }
+        }
+        public static string SettingsUiAccentBarHeader {
+            get { return ResourceManager.GetString("SettingsUiAccentBarHeader", resourceCulture); }
+        }
+        public static string SettingsUiAccentBarDesc {
+            get { return ResourceManager.GetString("SettingsUiAccentBarDesc", resourceCulture); }
+        }
+        public static string SettingsUiAccentBarLeft {
+            get { return ResourceManager.GetString("SettingsUiAccentBarLeft", resourceCulture); }
+        }
+        public static string SettingsUiAccentBarRight {
+            get { return ResourceManager.GetString("SettingsUiAccentBarRight", resourceCulture); }
+        }
+        public static string SettingsUiAccentBarOutline {
+            get { return ResourceManager.GetString("SettingsUiAccentBarOutline", resourceCulture); }
+        }
+        public static string SettingsUiAccentBarOff {
+            get { return ResourceManager.GetString("SettingsUiAccentBarOff", resourceCulture); }
+        }
+        public static string SidebarReadingSensors {
+            get { return ResourceManager.GetString("SidebarReadingSensors", resourceCulture); }
+        }
+        public static string SidebarStillReadingSensors {
+            get { return ResourceManager.GetString("SidebarStillReadingSensors", resourceCulture); }
+        }
+        public static string SettingsUiGroupTheme {
+            get { return ResourceManager.GetString("SettingsUiGroupTheme", resourceCulture); }
+        }
+        public static string SettingsUiGroupLayout {
+            get { return ResourceManager.GetString("SettingsUiGroupLayout", resourceCulture); }
+        }
+        public static string SettingsUiGroupAdvanced {
+            get { return ResourceManager.GetString("SettingsUiGroupAdvanced", resourceCulture); }
+        }
+        public static string SettingsUiGroupAdvancedDesc {
+            get { return ResourceManager.GetString("SettingsUiGroupAdvancedDesc", resourceCulture); }
+        }
+        public static string SettingsUiStyleCustom {
+            get { return ResourceManager.GetString("SettingsUiStyleCustom", resourceCulture); }
+        }
+        public static string SettingsUiThemeStyleCustomHeaderFormat {
+            get { return ResourceManager.GetString("SettingsUiThemeStyleCustomHeaderFormat", resourceCulture); }
+        }
+        public static string SettingsUiGlassScopeHeader {
+            get { return ResourceManager.GetString("SettingsUiGlassScopeHeader", resourceCulture); }
+        }
+        public static string SettingsUiGlassScopeDesc {
+            get { return ResourceManager.GetString("SettingsUiGlassScopeDesc", resourceCulture); }
+        }
+        public static string SettingsUiGlassScopeWholeSidebar {
+            get { return ResourceManager.GetString("SettingsUiGlassScopeWholeSidebar", resourceCulture); }
+        }
+        public static string SettingsUiGlassScopeCardsOnly {
+            get { return ResourceManager.GetString("SettingsUiGlassScopeCardsOnly", resourceCulture); }
+        }
+        public static string SettingsUiThemeClassicSummary {
+            get { return ResourceManager.GetString("SettingsUiThemeClassicSummary", resourceCulture); }
+        }
+        public static string SettingsUiThemeModernSummary {
+            get { return ResourceManager.GetString("SettingsUiThemeModernSummary", resourceCulture); }
+        }
+        public static string SettingsUiAccentColorHeader {
+            get { return ResourceManager.GetString("SettingsUiAccentColorHeader", resourceCulture); }
+        }
+        public static string SettingsUiAccentColorDesc {
+            get { return ResourceManager.GetString("SettingsUiAccentColorDesc", resourceCulture); }
+        }
+        public static string SettingsUiVerticalAlignHeader {
+            get { return ResourceManager.GetString("SettingsUiVerticalAlignHeader", resourceCulture); }
+        }
+        public static string SettingsUiVerticalAlignDesc {
+            get { return ResourceManager.GetString("SettingsUiVerticalAlignDesc", resourceCulture); }
+        }
+        public static string SettingsUiAppThemeHeader {
+            get { return ResourceManager.GetString("SettingsUiAppThemeHeader", resourceCulture); }
+        }
+        public static string SettingsUiAppThemeDesc {
+            get { return ResourceManager.GetString("SettingsUiAppThemeDesc", resourceCulture); }
+        }
+        public static string SettingsUiAppThemeSystem {
+            get { return ResourceManager.GetString("SettingsUiAppThemeSystem", resourceCulture); }
+        }
+        public static string SettingsUiAppThemeLight {
+            get { return ResourceManager.GetString("SettingsUiAppThemeLight", resourceCulture); }
+        }
+        public static string SettingsUiAppThemeDark {
+            get { return ResourceManager.GetString("SettingsUiAppThemeDark", resourceCulture); }
+        }
     }
 }

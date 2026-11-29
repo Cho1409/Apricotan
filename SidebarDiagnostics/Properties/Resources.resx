@@ -1824,4 +1824,160 @@
     <value>used · resets in</value>
     <comment>Right-aligned headline text in the Modern AI usage section header</comment>
   </data>
+  <data name="SettingsUiTextShadowHeader" xml:space="preserve">
+    <value>Text shadow</value>
+    <comment>Text shadow setting header in Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsUiTextShadowDesc" xml:space="preserve">
+    <value>Adds a soft shadow behind text so it stays readable on bright wallpapers.</value>
+    <comment>Text shadow setting description in Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsDateFormatSystemShort" xml:space="preserve">
+    <value>System (short)</value>
+    <comment>Windows regional short date format option</comment>
+  </data>
+  <data name="SettingsDateFormatSystemLong" xml:space="preserve">
+    <value>System (long)</value>
+    <comment>Windows regional long date format option</comment>
+  </data>
+  <data name="SettingsDateFormatCustom" xml:space="preserve">
+    <value>Custom...</value>
+    <comment>Custom date format dropdown option</comment>
+  </data>
+  <data name="SettingsDateFormatCustomHeader" xml:space="preserve">
+    <value>Custom date format</value>
+    <comment>Header for the custom date format text box</comment>
+  </data>
+  <data name="SettingsDateFormatCustomDesc" xml:space="preserve">
+    <value>Enter a .NET date format string (for example, ddd, dd MMM yyyy).</value>
+    <comment>Description for the custom date format text box</comment>
+  </data>
+  <data name="SettingsDateFormatCustomInvalid" xml:space="preserve">
+    <value>Invalid format — keeping previous</value>
+    <comment>Shown when the custom date format string is invalid</comment>
+  </data>
+  <data name="SettingsHardwareMetricsReset" xml:space="preserve">
+    <value>Reset to defaults</value>
+    <comment>Button to clear per-adapter metric overrides and follow global metrics</comment>
+  </data>
+  <data name="SettingsHardwareMetricsResetTooltip" xml:space="preserve">
+    <value>Clear custom overrides and follow the global metric toggles below.</value>
+    <comment>Tooltip for resetting per-adapter metric overrides</comment>
+  </data>
+  <data name="SettingsUiAccentBarHeader" xml:space="preserve">
+    <value>Accent bar</value>
+    <comment>Modern card accent bar style header in Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsUiAccentBarDesc" xml:space="preserve">
+    <value>Where to show the accent color on each card: left edge, right edge, full outline, or off.</value>
+    <comment>Modern card accent bar style description in Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsUiAccentBarLeft" xml:space="preserve">
+    <value>Left</value>
+    <comment>Accent bar on left edge of Modern cards</comment>
+  </data>
+  <data name="SettingsUiAccentBarRight" xml:space="preserve">
+    <value>Right</value>
+    <comment>Accent bar on right edge of Modern cards</comment>
+  </data>
+  <data name="SettingsUiAccentBarOutline" xml:space="preserve">
+    <value>Outline</value>
+    <comment>Full accent outline around Modern cards</comment>
+  </data>
+  <data name="SettingsUiAccentBarOff" xml:space="preserve">
+    <value>Off</value>
+    <comment>No accent bar on Modern cards</comment>
+  </data>
+  <data name="SidebarReadingSensors" xml:space="preserve">
+    <value>Reading sensors...</value>
+    <comment>Subtle dim line shown under the clock on first run before any layout cache exists</comment>
+  </data>
+  <data name="SidebarStillReadingSensors" xml:space="preserve">
+    <value>Still reading sensors...</value>
+    <comment>Subtle dim line shown under the clock if sensor initialization takes longer than 8 seconds</comment>
+  </data>
+  <data name="SettingsUiGroupTheme" xml:space="preserve">
+    <value>Theme</value>
+    <comment>Theme section header on Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsUiGroupLayout" xml:space="preserve">
+    <value>Layout</value>
+    <comment>Layout section header on Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsUiGroupAdvanced" xml:space="preserve">
+    <value>Advanced</value>
+    <comment>Advanced expander header on Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsUiGroupAdvancedDesc" xml:space="preserve">
+    <value>Offsets, startup visibility, alignment, and alert options.</value>
+    <comment>Advanced expander subtitle on Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsUiStyleCustom" xml:space="preserve">
+    <value>Custom</value>
+    <comment>Shown as the Modern style label when preset-controlled options are customized</comment>
+  </data>
+  <data name="SettingsUiThemeStyleCustomHeaderFormat" xml:space="preserve">
+    <value>{0} ({1})</value>
+    <comment>Format string combining Style header and Custom label</comment>
+  </data>
+  <data name="SettingsUiGlassScopeHeader" xml:space="preserve">
+    <value>Glass on</value>
+    <comment>Glass scope setting header in Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsUiGlassScopeDesc" xml:space="preserve">
+    <value>Apply frosted glass to the whole sidebar or behind each card only so the desktop shows between cards.</value>
+    <comment>Glass scope setting description in Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsUiGlassScopeWholeSidebar" xml:space="preserve">
+    <value>Whole sidebar</value>
+    <comment>GlassScope.WholeSidebar option</comment>
+  </data>
+  <data name="SettingsUiGlassScopeCardsOnly" xml:space="preserve">
+    <value>Cards only</value>
+    <comment>GlassScope.CardsOnly option</comment>
+  </data>
+  <data name="SettingsUiThemeClassicSummary" xml:space="preserve">
+    <value>Dense traditional sidebar with full colour control</value>
+    <comment>Short summary under Classic theme selector card</comment>
+  </data>
+  <data name="SettingsUiThemeModernSummary" xml:space="preserve">
+    <value>Rounded cards, accent rails, and preset styles</value>
+    <comment>Short summary under Modern theme selector card</comment>
+  </data>
+  <data name="SettingsUiAccentColorHeader" xml:space="preserve">
+    <value>Accent color</value>
+    <comment>Modern accent color setting header</comment>
+  </data>
+  <data name="SettingsUiAccentColorDesc" xml:space="preserve">
+    <value>Color for card accent bars, outlines, and progress bars.</value>
+    <comment>Modern accent color setting description</comment>
+  </data>
+  <data name="SettingsUiVerticalAlignHeader" xml:space="preserve">
+    <value>Vertical alignment</value>
+    <comment>Content vertical alignment setting header</comment>
+  </data>
+  <data name="SettingsUiVerticalAlignDesc" xml:space="preserve">
+    <value>Where content sits vertically when it doesn't fill the full height.</value>
+    <comment>Content vertical alignment setting description</comment>
+  </data>
+  <data name="SettingsUiAppThemeHeader" xml:space="preserve">
+    <value>App theme</value>
+    <comment>General tab app theme setting header</comment>
+  </data>
+  <data name="SettingsUiAppThemeDesc" xml:space="preserve">
+    <value>Choose light or dark mode for Settings, dialogs, and the tray menu, or follow Windows.</value>
+    <comment>General tab app theme setting description</comment>
+  </data>
+  <data name="SettingsUiAppThemeSystem" xml:space="preserve">
+    <value>System</value>
+    <comment>Follow Windows app mode</comment>
+  </data>
+  <data name="SettingsUiAppThemeLight" xml:space="preserve">
+    <value>Light</value>
+    <comment>Force light theme for app windows</comment>
+  </data>
+  <data name="SettingsUiAppThemeDark" xml:space="preserve">
+    <value>Dark</value>
+    <comment>Force dark theme for app windows</comment>
+  </data>
 </root>

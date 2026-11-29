@@ -502,35 +502,84 @@ namespace SidebarDiagnostics.Monitoring
             }
         }
 
+#if DEBUG
+        // Debug-only regression guard rail (compiled out of Release):
+        // Measured STAGE 16 post-optimization steady-state MonitorManager.Update() is ~17.3 KB/tick
+        // (~14.8 KB inside LibreHardwareMonitorLib + ~2.5 KB in SideMon); budget = measured + 20%.
+        public const long DebugUpdateTickAllocBudgetBytes = 21_000L;
+        public static long DebugLastUpdateTickAllocBytes { get; private set; }
+        public static Action<long, long> DebugAllocBudgetExceeded { get; set; }
+        private int _debugUpdateWarmupCount;
+#endif
+
         public void Update()
         {
+#if DEBUG
+            long debugAllocStart = GC.GetAllocatedBytesForCurrentThread();
+#endif
             if (_computer != null)
             {
-                foreach (IHardware hw in _computer.Hardware)
+                IList<IHardware> hardware = _computer.Hardware;
+                for (int i = 0; i < hardware.Count; i++)
                 {
+                    IHardware hw = hardware[i];
                     hw.Update();
                     UpdateSubHardware(hw);
                 }
             }
 
-            foreach (iMonitor _monitor in MonitorPanels.SelectMany(p => p.Monitors))
+            MonitorPanel[] panels = MonitorPanels;
+            if (panels != null)
             {
-                _monitor.Update();
+                for (int i = 0; i < panels.Length; i++)
+                {
+                    iMonitor[] monitors = panels[i]?.Monitors;
+                    if (monitors == null)
+                    {
+                        continue;
+                    }
+
+                    for (int j = 0; j < monitors.Length; j++)
+                    {
+                        monitors[j]?.Update();
+                    }
+                }
             }
+
+#if DEBUG
+            long debugAllocDelta = GC.GetAllocatedBytesForCurrentThread() - debugAllocStart;
+            DebugLastUpdateTickAllocBytes = debugAllocDelta;
+            if (_debugUpdateWarmupCount < 5)
+            {
+                _debugUpdateWarmupCount++;
+            }
+            else if (debugAllocDelta > DebugUpdateTickAllocBudgetBytes)
+            {
+                Action<long, long> hook = DebugAllocBudgetExceeded;
+                if (hook != null)
+                {
+                    hook(debugAllocDelta, DebugUpdateTickAllocBudgetBytes);
+                }
+                else
+                {
+                    Debug.WriteLine(string.Format(
+                        "[SideMon Perf Guard] MonitorManager.Update() allocated {0:N0} B (budget {1:N0} B)",
+                        debugAllocDelta,
+                        DebugUpdateTickAllocBudgetBytes));
+                }
+            }
+#endif
         }
 
         public void NotifyPropertyChanged(string propertyName)
         {
-            if (PropertyChanged == null)
+            PropertyChangedEventHandler handler = PropertyChanged;
+            if (handler == null)
             {
                 return;
             }
 
-            UiNotify.Post(this, propertyName, () =>
-            {
-                var _h = PropertyChanged;
-                if (_h != null) _h(this, new PropertyChangedEventArgs(propertyName));
-            });
+            UiNotify.PostPropertyChanged(this, handler, propertyName);
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -665,6 +714,69 @@ namespace SidebarDiagnostics.Monitoring
                 "M9 2h6v6H9Z M3 16h6v6H3Z M15 16h6v6h-6Z M6 16v-3h12v3 M12 8v5",
                 NetworkMonitor.GetInstances(hardwareConfig, metrics, parameters)
                 );
+        }
+
+        public static string GetClassicIconPathData(MonitorType type)
+        {
+            switch (type)
+            {
+                case MonitorType.CPU:
+                    return "M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3 M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M10 10h4v4h-4Z";
+                case MonitorType.RAM:
+                    return "M4 6h16a1 1 0 0 1 1 1v8H3V7a1 1 0 0 1 1-1Z M6 15v3 M10 15v3 M14 15v3 M18 15v3 M7.5 9v3 M12 9v3 M16.5 9v3";
+                case MonitorType.GPU:
+                    return "M3 5v15 M3 7h17a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3 M7 17v3 M11 17v3 M17 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z";
+                case MonitorType.Motherboard:
+                    return "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z M8 9h8v6H8Z M2 9h2 M2 13h2 M20 9h2 M20 13h2 M8 3v2 M12 3v2 M16 3v2 M8 19v2 M12 19v2 M16 19v2";
+                case MonitorType.Battery:
+                    return "M7 7h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z M20 10v4 M7 10v4";
+                case MonitorType.HD:
+                    return "M22 12H2 M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z M6 16h.01 M10 16h.01";
+                case MonitorType.Network:
+                    return "M9 2h6v6H9Z M3 16h6v6H3Z M15 16h6v6h-6Z M6 16v-3h12v3 M12 8v5";
+                case MonitorType.AIUsage:
+                    return "M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M5.6 18.4l2.1-2.1 M16.3 7.7l2.1-2.1 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z";
+                case MonitorType.Fans:
+                    return FanMonitor.IconPathData;
+                case MonitorType.Devices:
+                    return DeviceMonitor.IconPathData;
+                default:
+                    return "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18Z";
+            }
+        }
+
+        // Builds the AI Usage panel immediately from persisted usage-cache.json without touching hardware.
+        public static MonitorPanel CreateImmediateUsagePanel(MonitorConfig[] config)
+        {
+            if (config == null)
+            {
+                return null;
+            }
+
+            MonitorConfig usageCfg = config.FirstOrDefault(c => c != null && c.Enabled && c.Type == MonitorType.AIUsage);
+            if (usageCfg == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                iMonitor[] monitors = UsageMonitor.GetInstances(usageCfg.Hardware, usageCfg.Metrics, usageCfg.Params);
+                if (monitors == null || monitors.Length == 0)
+                {
+                    return null;
+                }
+
+                return new MonitorPanel(
+                    MonitorType.AIUsage,
+                    MonitorType.AIUsage.GetDescription(),
+                    GetClassicIconPathData(MonitorType.AIUsage),
+                    monitors);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         // null when no provider is switched on, so an empty card never shows in the sidebar
@@ -828,6 +940,37 @@ namespace SidebarDiagnostics.Monitoring
             }
         }
 
+        internal void AttachAdoptedPanels(MonitorPanel[] panels)
+        {
+            _monitorPanels = panels ?? Array.Empty<MonitorPanel>();
+        }
+
+        public void RefreshAlertAppearance()
+        {
+            MonitorPanel[] panels = _monitorPanels;
+            if (panels == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < panels.Length; i++)
+            {
+                iMonitor[] monitors = panels[i]?.Monitors;
+                if (monitors == null)
+                {
+                    continue;
+                }
+
+                for (int j = 0; j < monitors.Length; j++)
+                {
+                    if (monitors[j] is BaseMonitor bm)
+                    {
+                        bm.RefreshAlertAppearance();
+                    }
+                }
+            }
+        }
+
         private Computer _computer { get; set; }
 
         private IHardware _board { get; set; }
@@ -852,33 +995,173 @@ namespace SidebarDiagnostics.Monitoring
         }
 
         public MonitorPanel(MonitorType panelType, string title, string iconData, string headlineOverride, params iMonitor[] monitors)
+            : this(panelType, title, iconData, headlineOverride, false, false, monitors)
+        {
+        }
+
+        public static MonitorPanel CreateSkeleton(MonitorType panelType, string title, string iconData, bool hasHeadlinePlaceholder, params iMonitor[] monitors)
+        {
+            return new MonitorPanel(panelType, title, iconData, null, true, hasHeadlinePlaceholder, monitors);
+        }
+
+        private MonitorPanel(MonitorType panelType, string title, string iconData, string headlineOverride, bool isSkeleton, bool hasHeadlinePlaceholder, params iMonitor[] monitors)
         {
             PanelType = panelType;
             IconPath = Geometry.Parse(iconData);
             ModernIconGeometry = ParseModernIcon(panelType);
             Title = title;
+            _isSkeleton = isSkeleton;
+            _hasHeadlinePlaceholder = isSkeleton && hasHeadlinePlaceholder;
             Monitors = monitors ?? Array.Empty<iMonitor>();
 
-            if (Monitors.Length > 1)
+            if (!isSkeleton)
             {
-                // When multiple CPUs/GPUs exist, keep temperature visible in each hardware's rows
-                foreach (iMonitor m in Monitors)
+                if (Monitors.Length > 1)
                 {
-                    if (m is BaseMonitor bm)
+                    // When multiple CPUs/GPUs exist, keep temperature visible in each hardware's rows
+                    foreach (iMonitor m in Monitors)
                     {
-                        bm.IncludeHeadlineInModernMetrics();
+                        if (m is BaseMonitor bm)
+                        {
+                            bm.IncludeHeadlineInModernMetrics();
+                        }
                     }
+                }
+
+                if (headlineOverride != null)
+                {
+                    _hasHeadlineOverride = true;
+                    StaticHeadlineText = headlineOverride;
+                }
+                else
+                {
+                    ResolveHeadline();
                 }
             }
 
-            if (headlineOverride != null)
+            SubscribeMonitors(Monitors);
+            RefreshHasVisibleContent();
+        }
+
+        private void SubscribeMonitors(iMonitor[] monitors)
+        {
+            if (monitors == null)
             {
-                StaticHeadlineText = headlineOverride;
+                return;
             }
-            else
+
+            foreach (iMonitor m in monitors)
             {
-                ResolveHeadline();
+                if (m is BaseMonitor bm)
+                {
+                    bm.VisibleContentChanged += Monitor_VisibleContentChanged;
+                }
+                else if (m != null)
+                {
+                    m.PropertyChanged += Monitor_PropertyChanged;
+                }
             }
+        }
+
+        private void UnsubscribeMonitors(iMonitor[] monitors)
+        {
+            if (monitors == null)
+            {
+                return;
+            }
+
+            foreach (iMonitor m in monitors)
+            {
+                if (m is BaseMonitor bm)
+                {
+                    bm.VisibleContentChanged -= Monitor_VisibleContentChanged;
+                }
+                else if (m != null)
+                {
+                    m.PropertyChanged -= Monitor_PropertyChanged;
+                }
+            }
+        }
+
+        // Transitions a skeleton (or cached) panel in-place to adopt the real live panel's monitors
+        // and headline without recreating the outer card chrome, then triggers a 150 ms value fade-in.
+        public void AdoptLivePanel(MonitorPanel livePanel, bool fadeValues = true)
+        {
+            if (livePanel == null)
+            {
+                return;
+            }
+
+            iMonitor[] oldMonitors = _monitors;
+            UnsubscribeMonitors(oldMonitors);
+            if (oldMonitors != null)
+            {
+                for (int i = 0; i < oldMonitors.Length; i++)
+                {
+                    oldMonitors[i]?.Dispose();
+                }
+            }
+
+            iMonitor[] incoming = livePanel.DetachMonitorsForAdoption();
+
+            _isSkeleton = false;
+            _hasHeadlinePlaceholder = false;
+            Title = livePanel.Title;
+            HeadlineMetric = livePanel.HeadlineMetric;
+            StaticHeadlineText = livePanel.StaticHeadlineText;
+            Monitors = incoming;
+
+            SubscribeMonitors(Monitors);
+            RefreshHasVisibleContent();
+
+            NotifyPropertyChanged("IsSkeleton");
+            NotifyPropertyChanged("HasHeadlinePlaceholder");
+            NotifyPropertyChanged("HasHeadlineMetric");
+            NotifyPropertyChanged("HasStaticHeadline");
+
+            if (fadeValues)
+            {
+                TriggerContentFadeIn();
+            }
+        }
+
+        internal iMonitor[] DetachMonitorsForAdoption()
+        {
+            iMonitor[] existing = _monitors ?? Array.Empty<iMonitor>();
+            UnsubscribeMonitors(existing);
+            _monitors = Array.Empty<iMonitor>();
+            return existing;
+        }
+
+        public void TriggerContentFadeIn()
+        {
+            _contentFadeToken++;
+            NotifyPropertyChanged("ContentFadeToken");
+        }
+
+        public void TriggerPanelFadeIn()
+        {
+            _panelFadeToken++;
+            NotifyPropertyChanged("PanelFadeToken");
+        }
+
+        public void BeginCollapse(Action onCompleted)
+        {
+            _onCollapseCompleted = onCompleted;
+            if (!_isCollapsing)
+            {
+                _isCollapsing = true;
+                NotifyPropertyChanged("IsCollapsing");
+            }
+        }
+
+        public void CompleteCollapse()
+        {
+            Action cb = _onCollapseCompleted;
+            _onCollapseCompleted = null;
+            _isCollapsing = false;
+            HasVisibleContent = false;
+            cb?.Invoke();
         }
 
         private void ResolveHeadline()
@@ -902,11 +1185,11 @@ namespace SidebarDiagnostics.Monitoring
                     break;
 
                 case MonitorType.Network:
-                    StaticHeadlineText = Monitors.OfType<NetworkMonitor>().Select(n => n.LinkSpeedText).FirstOrDefault(s => !string.IsNullOrEmpty(s));
+                    UpdateNetworkPanelHeadline();
                     break;
 
                 case MonitorType.AIUsage:
-                    StaticHeadlineText = Resources.UsageModernHeadline;
+                    StaticHeadlineText = null; // each quota row shows its own % and reset time
                     break;
             }
         }
@@ -958,16 +1241,154 @@ namespace SidebarDiagnostics.Monitoring
 
         public Geometry ModernIconGeometry { get; }
 
-        public iMetric HeadlineMetric { get; private set; }
+        private readonly bool _hasHeadlineOverride;
 
-        public string StaticHeadlineText { get; private set; }
+        private bool _isSkeleton;
+        public bool IsSkeleton => _isSkeleton;
+
+        private bool _hasHeadlinePlaceholder;
+        public bool HasHeadlinePlaceholder => _hasHeadlinePlaceholder;
+
+        private int _contentFadeToken;
+        public int ContentFadeToken => _contentFadeToken;
+
+        private int _panelFadeToken;
+        public int PanelFadeToken => _panelFadeToken;
+
+        private bool _isCollapsing;
+        public bool IsCollapsing => _isCollapsing;
+
+        private Action _onCollapseCompleted;
+
+        private iMetric _headlineMetric;
+
+        public iMetric HeadlineMetric
+        {
+            get { return _headlineMetric; }
+            private set
+            {
+                if (ReferenceEquals(_headlineMetric, value))
+                {
+                    return;
+                }
+
+                _headlineMetric = value;
+                NotifyPropertyChanged("HeadlineMetric");
+                NotifyPropertyChanged("HasHeadlineMetric");
+                NotifyPropertyChanged("HasStaticHeadline");
+            }
+        }
+
+        private string _staticHeadlineText;
+
+        public string StaticHeadlineText
+        {
+            get { return _staticHeadlineText; }
+            private set
+            {
+                if (string.Equals(_staticHeadlineText, value, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _staticHeadlineText = value;
+                NotifyPropertyChanged("StaticHeadlineText");
+                NotifyPropertyChanged("HasStaticHeadline");
+            }
+        }
 
         public bool HasHeadlineMetric => HeadlineMetric != null;
 
         public bool HasStaticHeadline => HeadlineMetric == null && !string.IsNullOrEmpty(StaticHeadlineText);
 
+        private void UpdateNetworkPanelHeadline()
+        {
+            if (_hasHeadlineOverride || PanelType != MonitorType.Network)
+            {
+                return;
+            }
 
+            NetworkMonitor singleVisible = null;
+            int visibleCount = 0;
+            iMonitor[] monitors = _monitors;
+            if (monitors != null)
+            {
+                for (int i = 0; i < monitors.Length; i++)
+                {
+                    if (monitors[i] is NetworkMonitor nm && nm.HasVisibleContent)
+                    {
+                        visibleCount++;
+                        singleVisible = nm;
+                    }
+                }
+            }
 
+            // When adapter sub-headings are shown (ShowName) or multiple adapters are visible,
+            // each adapter renders its own optional link speed right-aligned on its sub-heading.
+            StaticHeadlineText = (visibleCount == 1 && !singleVisible.ShowName)
+                ? singleVisible.LinkSpeedText
+                : null;
+        }
+
+        private bool _hasVisibleContent;
+
+        public bool HasVisibleContent
+        {
+            get { return _hasVisibleContent; }
+            private set
+            {
+                if (_hasVisibleContent == value)
+                {
+                    return;
+                }
+
+                _hasVisibleContent = value;
+                NotifyPropertyChanged("HasVisibleContent");
+            }
+        }
+
+        public void RefreshHasVisibleContent()
+        {
+            bool anyVisible = false;
+            iMonitor[] monitors = _monitors;
+            if (monitors != null)
+            {
+                for (int i = 0; i < monitors.Length; i++)
+                {
+                    iMonitor m = monitors[i];
+                    bool visible = m != null && m.HasVisibleContent;
+                    if (m is BaseMonitor bm)
+                    {
+                        bm.ShowGroupSeparator = visible && anyVisible;
+                    }
+
+                    if (visible)
+                    {
+                        anyVisible = true;
+                    }
+                }
+            }
+
+            HasVisibleContent = anyVisible;
+
+            if (PanelType == MonitorType.Network)
+            {
+                UpdateNetworkPanelHeadline();
+            }
+        }
+
+        private void Monitor_VisibleContentChanged(object sender, EventArgs e)
+        {
+            RefreshHasVisibleContent();
+        }
+
+        private void Monitor_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e == null || string.IsNullOrEmpty(e.PropertyName) || string.Equals(e.PropertyName, "HasVisibleContent", StringComparison.Ordinal))
+            {
+                RefreshHasVisibleContent();
+            }
+        }
 
         public void Dispose()
 
@@ -982,9 +1403,21 @@ namespace SidebarDiagnostics.Monitoring
             {
                 if (disposing)
                 {
-                    foreach (iMonitor _monitor in Monitors)
+                    if (_monitors != null)
                     {
-                        _monitor.Dispose();
+                        foreach (iMonitor _monitor in _monitors)
+                        {
+                            if (_monitor is BaseMonitor bm)
+                            {
+                                bm.VisibleContentChanged -= Monitor_VisibleContentChanged;
+                            }
+                            else if (_monitor != null)
+                            {
+                                _monitor.PropertyChanged -= Monitor_PropertyChanged;
+                            }
+
+                            _monitor?.Dispose();
+                        }
                     }
 
                     _monitors = null;
@@ -1002,16 +1435,13 @@ namespace SidebarDiagnostics.Monitoring
 
         public void NotifyPropertyChanged(string propertyName)
         {
-            if (PropertyChanged == null)
+            PropertyChangedEventHandler handler = PropertyChanged;
+            if (handler == null)
             {
                 return;
             }
 
-            UiNotify.Post(this, propertyName, () =>
-            {
-                var _h = PropertyChanged;
-                if (_h != null) _h(this, new PropertyChangedEventArgs(propertyName));
-            });
+            UiNotify.PostPropertyChanged(this, handler, propertyName);
         }
 
         public event PropertyChangedEventHandler PropertyChanged;

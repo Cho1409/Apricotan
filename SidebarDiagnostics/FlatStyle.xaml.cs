@@ -110,6 +110,11 @@ namespace SidebarDiagnostics.Style
 
     public partial class FlatWindow : Window
     {
+        public FlatWindow()
+        {
+            AppThemeManager.ApplyToWindow(this);
+        }
+
         public static readonly DependencyProperty ShowTitleBarProperty = DependencyProperty.Register("ShowTitleBar", typeof(bool), typeof(FlatWindow), new UIPropertyMetadata(true));
 
         public bool ShowTitleBar

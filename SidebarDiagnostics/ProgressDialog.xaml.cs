@@ -12,6 +12,7 @@ namespace SidebarDiagnostics
         public ProgressDialog(string message)
         {
             InitializeComponent();
+            AppThemeManager.ApplyToWindow(this, applyLocalPalette: true);
 
             MessageText.Text = message;
         }

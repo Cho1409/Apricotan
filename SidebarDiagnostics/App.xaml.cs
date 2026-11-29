@@ -49,6 +49,9 @@ namespace SidebarDiagnostics
             // SETTINGS
             CheckSettings();
 
+            // APP THEME (Settings, dialogs, tray menu)
+            AppThemeManager.ApplyToApplication(Framework.Settings.Instance.AppTheme);
+
             // VERSION
             Version _version = Assembly.GetExecutingAssembly().GetName().Version;
             string _vstring = _version.ToString(3);

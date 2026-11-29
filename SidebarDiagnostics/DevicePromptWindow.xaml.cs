@@ -30,6 +30,7 @@ namespace SidebarDiagnostics
             _device = device ?? throw new ArgumentNullException(nameof(device));
 
             InitializeComponent();
+            AppThemeManager.ApplyToWindow(this, applyLocalPalette: true);
 
             KindIcon.Text = DeviceBatteryIdentity.GetGlyphForKind(_device.Kind);
             MessageText.Text = string.Format(Framework.Resources.DevicePromptMessage, _device.Name);

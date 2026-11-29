@@ -11,7 +11,7 @@
         <Setter Property="Margin" Value="0,0,6,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Foreground" Value="#FFFFFF" />
-        <Setter Property="Background" Value="#BDC3C7" />
+        <Setter Property="Background" Value="{DynamicResource FlatButtonBg}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -75,8 +75,9 @@
     <Style x:Key="FlatWindowStyle" TargetType="{x:Type style:FlatWindow}">
         <Setter Property="WindowStyle" Value="None" />
         <Setter Property="ResizeMode" Value="NoResize" />
-        <Setter Property="Background" Value="#FFFFFF" />
-        <Setter Property="BorderBrush" Value="#BDC3C7" />
+        <Setter Property="Background" Value="{DynamicResource FlatWindowBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FlatWindowBorder}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="AllowsTransparency" Value="True" />
         <Setter Property="Template">
@@ -89,7 +90,7 @@
                                     <DockPanel LastChildFill="False">
                                         <Image x:Name="PART_ICON" DockPanel.Dock="Left" Source="{TemplateBinding Icon}" Width="16" Height="16" Margin="10,0,0,0" VerticalAlignment="Center" />
 
-                                        <TextBlock x:Name="PART_TITLE" DockPanel.Dock="Left" Text="{TemplateBinding Title}" Margin="8,0,0,1" Padding="0" VerticalAlignment="Center" Foreground="#333333" FontSize="12" />
+                                        <TextBlock x:Name="PART_TITLE" DockPanel.Dock="Left" Text="{TemplateBinding Title}" Margin="8,0,0,1" Padding="0" VerticalAlignment="Center" Foreground="{DynamicResource FlatTitleText}" FontSize="12" />
 
                                         <Button x:Name="PART_CLOSE" DockPanel.Dock="Right" Click="PART_CLOSE_Click" Style="{StaticResource FlatButtonRed}">
                                             <Path Data="M 26.9166,22.1667L 37.9999,33.25L 49.0832,22.1668L 53.8332,26.9168L 42.7499,38L 53.8332,49.0834L 49.0833,53.8334L 37.9999,42.75L 26.9166,53.8334L 22.1666,49.0833L 33.25,38L 22.1667,26.9167L 26.9166,22.1667 Z" />

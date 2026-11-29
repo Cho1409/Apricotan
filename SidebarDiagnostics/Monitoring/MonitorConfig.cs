@@ -55,6 +55,7 @@ namespace SidebarDiagnostics.Monitoring
         public MonitorConfig Clone()
         {
             MonitorConfig _clone = (MonitorConfig)MemberwiseClone();
+            _clone.PropertyChanged = null;
             _clone.Hardware = _clone.Hardware.Select(h => h.Clone()).ToArray();
             _clone.Params = _clone.Params.Select(p => p.Clone()).ToArray();
 
@@ -514,6 +515,50 @@ namespace SidebarDiagnostics.Monitoring
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
+    public class HardwareMetricToggle : INotifyPropertyChanged
+    {
+        private readonly HardwareConfig _owner;
+        private readonly MetricConfig[] _globalMetrics;
+
+        public HardwareMetricToggle(HardwareConfig owner, MetricConfig globalMetric, MetricConfig[] globalMetrics)
+        {
+            _owner = owner;
+            GlobalMetric = globalMetric;
+            _globalMetrics = globalMetrics;
+        }
+
+        public MetricConfig GlobalMetric { get; }
+
+        public MetricKey Key => GlobalMetric.Key;
+
+        public string Name => GlobalMetric.Name;
+
+        public bool IsOverridden => _owner.HasMetricOverride(Key);
+
+        public bool IsOn
+        {
+            get { return _owner.IsMetricEnabled(Key, _globalMetrics); }
+            set
+            {
+                if (IsOn == value)
+                {
+                    return;
+                }
+
+                _owner.SetMetricOverride(Key, value, _globalMetrics);
+                Refresh();
+            }
+        }
+
+        public void Refresh()
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsOn)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsOverridden)));
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+    }
+
     public class HardwareConfig : INotifyPropertyChanged, ICloneable
     {
         public void NotifyPropertyChanged(string propertyName)
@@ -534,7 +579,14 @@ namespace SidebarDiagnostics.Monitoring
 
         public HardwareConfig Clone()
         {
-            return (HardwareConfig)MemberwiseClone();
+            HardwareConfig clone = (HardwareConfig)MemberwiseClone();
+            clone.PropertyChanged = null;
+            if (_metricOverrides != null)
+            {
+                clone._metricOverrides = new Dictionary<string, bool>(_metricOverrides, StringComparer.OrdinalIgnoreCase);
+            }
+            clone._metricToggles = null;
+            return clone;
         }
 
         object ICloneable.Clone()
@@ -802,6 +854,166 @@ namespace SidebarDiagnostics.Monitoring
                 NotifyPropertyChanged("Dismissed");
             }
         }
+
+        private Dictionary<string, bool> _metricOverrides;
+
+        // Optional per-hardware metric overrides (MetricKey name -> enabled); null = follow monitor's global metrics
+        [JsonPropertyName("MetricOverrides")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, bool> MetricOverrides
+        {
+            get
+            {
+                return _metricOverrides;
+            }
+            set
+            {
+                _metricOverrides = (value != null && value.Count > 0)
+                    ? new Dictionary<string, bool>(value, StringComparer.OrdinalIgnoreCase)
+                    : null;
+
+                NotifyPropertyChanged("MetricOverrides");
+                NotifyPropertyChanged("HasMetricOverrides");
+            }
+        }
+
+        [JsonIgnore]
+        public bool HasMetricOverrides => _metricOverrides != null && _metricOverrides.Count > 0;
+
+        private ObservableCollection<HardwareMetricToggle> _metricToggles;
+
+        // Settings UI only: per-hardware metric toggle chips (generic, wired for Network now)
+        [JsonIgnore]
+        public ObservableCollection<HardwareMetricToggle> MetricToggles
+        {
+            get { return _metricToggles; }
+            set
+            {
+                _metricToggles = value;
+                NotifyPropertyChanged("MetricToggles");
+                NotifyPropertyChanged("HasMetricToggles");
+            }
+        }
+
+        [JsonIgnore]
+        public bool HasMetricToggles => _metricToggles != null && _metricToggles.Count > 0;
+
+        public bool HasMetricOverride(MetricKey key)
+        {
+            return _metricOverrides != null && _metricOverrides.ContainsKey(key.ToString());
+        }
+
+        public bool IsMetricEnabled(MetricKey key, MetricConfig[] globalMetrics)
+        {
+            if (_metricOverrides != null && _metricOverrides.TryGetValue(key.ToString(), out bool overridden))
+            {
+                return overridden;
+            }
+
+            return globalMetrics != null && globalMetrics.IsEnabled(key);
+        }
+
+        public MetricConfig[] ResolveMetrics(MetricConfig[] globalMetrics)
+        {
+            if (globalMetrics == null || globalMetrics.Length == 0)
+            {
+                return Array.Empty<MetricConfig>();
+            }
+
+            if (_metricOverrides == null || _metricOverrides.Count == 0)
+            {
+                return globalMetrics;
+            }
+
+            MetricConfig[] resolved = new MetricConfig[globalMetrics.Length];
+            for (int i = 0; i < globalMetrics.Length; i++)
+            {
+                MetricConfig g = globalMetrics[i];
+                resolved[i] = new MetricConfig(g.Key, IsMetricEnabled(g.Key, globalMetrics));
+            }
+
+            return resolved;
+        }
+
+        public bool HasAnyEffectiveMetric(MetricConfig[] globalMetrics)
+        {
+            if (globalMetrics == null || globalMetrics.Length == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < globalMetrics.Length; i++)
+            {
+                if (IsMetricEnabled(globalMetrics[i].Key, globalMetrics))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void SetMetricOverride(MetricKey key, bool enabled, MetricConfig[] globalMetrics)
+        {
+            string keyName = key.ToString();
+            bool globalValue = globalMetrics != null && globalMetrics.IsEnabled(key);
+
+            Dictionary<string, bool> next = _metricOverrides != null
+                ? new Dictionary<string, bool>(_metricOverrides, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+            if (enabled == globalValue)
+            {
+                next.Remove(keyName);
+            }
+            else
+            {
+                next[keyName] = enabled;
+            }
+
+            MetricOverrides = next.Count > 0 ? next : null;
+        }
+
+        public void ResetMetricOverrides()
+        {
+            if (_metricOverrides == null)
+            {
+                return;
+            }
+
+            MetricOverrides = null;
+            RefreshMetricToggles();
+        }
+
+        public void PopulateMetricToggles(MetricConfig[] globalMetrics)
+        {
+            if (globalMetrics == null || globalMetrics.Length == 0)
+            {
+                MetricToggles = null;
+                return;
+            }
+
+            var toggles = new ObservableCollection<HardwareMetricToggle>();
+            for (int i = 0; i < globalMetrics.Length; i++)
+            {
+                toggles.Add(new HardwareMetricToggle(this, globalMetrics[i], globalMetrics));
+            }
+
+            MetricToggles = toggles;
+        }
+
+        public void RefreshMetricToggles()
+        {
+            if (_metricToggles == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _metricToggles.Count; i++)
+            {
+                _metricToggles[i].Refresh();
+            }
+        }
     }
 
     public class MetricConfig : INotifyPropertyChanged, ICloneable
@@ -832,7 +1044,9 @@ namespace SidebarDiagnostics.Monitoring
 
         public MetricConfig Clone()
         {
-            return (MetricConfig)MemberwiseClone();
+            MetricConfig clone = (MetricConfig)MemberwiseClone();
+            clone.PropertyChanged = null;
+            return clone;
         }
 
         object ICloneable.Clone()

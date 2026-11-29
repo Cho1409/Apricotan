@@ -23,9 +23,9 @@
         ShowMaximize="False"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
-        Background="#EEF0F3"
-        BorderBrush="#C9CDD2"
-        Foreground="#1A1A1A"
+        Background="{DynamicResource SettingsShellBg}"
+        BorderBrush="{DynamicResource SettingsShellBorder}"
+        Foreground="{DynamicResource TextPrimary}"
         FontFamily="Segoe UI Variable Text, Segoe UI"
         FontSize="13"
         UseLayoutRounding="True"
@@ -60,7 +60,7 @@
                 <Setter Property="Width" Value="32" />
                 <Setter Property="Height" Value="32" />
                 <Setter Property="CornerRadius" Value="4" />
-                <Setter Property="BorderBrush" Value="#33000000" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SwatchBorder}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="Margin" Value="0,0,8,0" />
                 <Setter Property="Cursor" Value="Hand" />
@@ -83,7 +83,7 @@
     <Grid>
         <DockPanel x:Name="MainContentPanel" LastChildFill="True">
         <!-- ===== sticky footer ===== -->
-        <Border DockPanel.Dock="Bottom" Background="#F7F8FA" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,1,0,0" Padding="20,12" CornerRadius="0,0,5,5">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource FooterBg}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0" Padding="20,12" CornerRadius="0,0,5,5">
             <DockPanel>
                 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -117,18 +117,20 @@
                         <local:SettingRow Icon="&#xE774;" Header="{x:Static frame:Resources.SettingsLanguage}" Description="{x:Static frame:Resources.SettingsLanguageTooltip}">
                             <ComboBox Width="220" ItemsSource="{Binding Path=CultureItems, Mode=OneWay}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Path=Culture, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </local:SettingRow>
+                        <local:SettingRow x:Name="AppThemeRow" Icon="&#xE793;" Header="{x:Static frame:Resources.SettingsUiAppThemeHeader}" Description="{x:Static frame:Resources.SettingsUiAppThemeDesc}">
+                            <Border Background="{DynamicResource SubtleHover}" CornerRadius="6" Padding="2">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="AppTheme" Content="{x:Static frame:Resources.SettingsUiAppThemeSystem}" IsChecked="{Binding Path=IsAppThemeSystem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="AppTheme" Content="{x:Static frame:Resources.SettingsUiAppThemeLight}" IsChecked="{Binding Path=IsAppThemeLight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="AppTheme" Content="{x:Static frame:Resources.SettingsUiAppThemeDark}" IsChecked="{Binding Path=IsAppThemeDark, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Border>
+                        </local:SettingRow>
                         <local:SettingRow Icon="&#xE7E8;" Header="{x:Static frame:Resources.SettingsRunAtStartup}" Description="{x:Static frame:Resources.SettingsRunAtStartupTooltip}">
                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=RunAtStartup, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE7C4;" Header="{x:Static frame:Resources.SettingsShowTrayIcon}" Description="{x:Static frame:Resources.SettingsShowTrayIconTooltip}">
                             <CheckBox Style="{StaticResource Switch}" x:Name="ShowTrayIconCheckbox" Unchecked="ShowTrayIconCheckbox_Unchecked" IsChecked="{Binding Path=ShowTrayIcon, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </local:SettingRow>
-                        <local:SettingRow Icon="&#xE916;" Header="{x:Static frame:Resources.SettingsPollingInterval}" Description="{x:Static frame:Resources.SettingsPollingIntervalTooltip}">
-                            <StackPanel Orientation="Horizontal">
-                                <Slider x:Name="PollingIntervalSlider" Value="{Binding Path=PollingInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="100" Maximum="5000" TickFrequency="100" IsSnapToTickEnabled="True" LargeChange="1000" />
-                                <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=PollingIntervalSlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0}}" PreviewTextInput="NumberBox_PreviewTextInput" />
-                                <TextBlock Text="ms" Style="{StaticResource Unit}" />
-                            </StackPanel>
                         </local:SettingRow>
 
                         <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupHardwareSensors}" Style="{StaticResource GroupHeader}" />
@@ -145,12 +147,12 @@
                             </local:SettingRow.Style>
                             <Grid>
                                 <StackPanel Orientation="Horizontal" Visibility="{Binding Path=PawnIODriverInstalled, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
-                                    <ProgressBar IsIndeterminate="True" Width="90" Height="4" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{StaticResource Accent}" Background="Transparent" BorderThickness="0" Visibility="{Binding Path=PawnIODriverInstalling, Converter={StaticResource BoolToVisibility}}" />
+                                    <ProgressBar IsIndeterminate="True" Width="90" Height="4" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" Background="Transparent" BorderThickness="0" Visibility="{Binding Path=PawnIODriverInstalling, Converter={StaticResource BoolToVisibility}}" />
                                     <Button Content="{x:Static frame:Resources.SettingsUiInstallDriver}" Style="{StaticResource AccentButton}" Click="InstallPawnIO_Click" IsEnabled="{Binding Path=PawnIODriverInstalling, Converter={StaticResource BoolInverseConverter}}" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Visibility="{Binding Path=PawnIODriverInstalled, Converter={StaticResource BoolToVisibility}}">
-                                    <TextBlock Text="&#xE73E;" Style="{StaticResource Glyph}" Foreground="#0F7B0F" Margin="0,0,6,0" />
-                                    <TextBlock Text="{x:Static frame:Resources.SettingsUiInstalled}" Foreground="#0F7B0F" VerticalAlignment="Center" />
+                                    <TextBlock Text="&#xE73E;" Style="{StaticResource Glyph}" Foreground="{DynamicResource SuccessText}" Margin="0,0,6,0" />
+                                    <TextBlock Text="{x:Static frame:Resources.SettingsUiInstalled}" Foreground="{DynamicResource SuccessText}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
                         </local:SettingRow>
@@ -164,51 +166,238 @@
                     <StackPanel Style="{StaticResource PageBody}">
                         <TextBlock Text="{x:Static frame:Resources.SettingsAdvancedTab}" Style="{StaticResource PageTitle}" />
 
-                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupAppearance}" Style="{StaticResource GroupHeader}" Margin="2,0,0,8" />
-                        <local:SettingRow Icon="&#xE771;" Header="{x:Static frame:Resources.SettingsUiThemeHeader}" Description="{x:Static frame:Resources.SettingsUiThemeDesc}">
-                            <Border Background="#0A000000" CornerRadius="6" Padding="2">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="SidebarTheme" Content="{x:Static frame:Resources.SettingsUiThemeClassic}" IsChecked="{Binding Path=IsThemeClassic, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="SidebarTheme" Content="{x:Static frame:Resources.SettingsUiThemeModern}" IsChecked="{Binding Path=IsThemeModern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
-                            </Border>
-                        </local:SettingRow>
-                        <local:SettingRow Icon="&#xE790;" Header="{x:Static frame:Resources.SettingsUiThemeStyleHeader}" Description="{x:Static frame:Resources.SettingsUiThemeStyleDesc}" Visibility="{Binding Path=IsThemeModern, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                            <Border Background="#0A000000" CornerRadius="6" Padding="2">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleFrostedGlass}" IsChecked="{Binding Path=IsStyleFrostedGlass, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleSolid}" IsChecked="{Binding Path=IsStyleSolid, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleTransparent}" IsChecked="{Binding Path=IsStyleTransparent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleLight}" IsChecked="{Binding Path=IsStyleLight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </StackPanel>
-                            </Border>
-                        </local:SettingRow>
+                        <!-- 1. THEME -->
+                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupTheme}" Style="{StaticResource GroupHeader}" Margin="2,0,0,8" />
+                        <UniformGrid x:Name="ThemeCardGrid" Columns="2" Margin="0,0,0,4">
+                            <RadioButton x:Name="ThemeClassicCard" Style="{StaticResource ThemeChoiceCard}" GroupName="SidebarTheme" IsChecked="{Binding Path=IsThemeClassic, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0">
+                                <Grid VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <!-- Lightweight vector preview thumbnail: Classic -->
+                                    <Border Grid.Column="0" Width="64" Height="46" CornerRadius="5" Background="#16181D" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="6,5" Margin="0,0,14,0" VerticalAlignment="Center">
+                                        <StackPanel>
+                                            <Rectangle Height="4" Width="28" HorizontalAlignment="Left" Fill="#E5E9F0" RadiusX="1" RadiusY="1" Margin="0,0,0,4" />
+                                            <Rectangle Height="2" Fill="#38FFFFFF" Margin="0,0,0,4" />
+                                            <Rectangle Height="3" Width="46" HorizontalAlignment="Left" Fill="#A8B1BD" RadiusX="1" RadiusY="1" Margin="0,0,0,3" />
+                                            <Rectangle Height="3" Width="38" HorizontalAlignment="Left" Fill="#7A8699" RadiusX="1" RadiusY="1" Margin="0,0,0,4" />
+                                            <Rectangle Height="3" Width="44" HorizontalAlignment="Left" Fill="#38BDF8" RadiusX="1" RadiusY="1" />
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,22,0">
+                                        <TextBlock Text="{x:Static frame:Resources.SettingsUiThemeClassic}" FontSize="14" FontWeight="SemiBold" />
+                                        <TextBlock Text="{x:Static frame:Resources.SettingsUiThemeClassicSummary}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </RadioButton>
+                            <RadioButton x:Name="ThemeModernCard" Style="{StaticResource ThemeChoiceCard}" GroupName="SidebarTheme" IsChecked="{Binding Path=IsThemeModern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="6,0,0,0">
+                                <Grid VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <!-- Lightweight vector preview thumbnail: Modern -->
+                                    <Border Grid.Column="0" Width="64" Height="46" CornerRadius="5" Background="#101826" BorderBrush="#3838BDF8" BorderThickness="1" Padding="5,4" Margin="0,0,14,0" VerticalAlignment="Center">
+                                        <StackPanel>
+                                            <Border CornerRadius="3" Background="#1EFFFFFF" BorderBrush="#26FFFFFF" BorderThickness="0.5" Padding="4,3" Margin="0,0,0,3">
+                                                <Grid>
+                                                    <Border Width="2" HorizontalAlignment="Left" CornerRadius="1" Background="#22D3EE" />
+                                                    <StackPanel Margin="5,0,0,0">
+                                                        <Rectangle Height="2.5" Width="24" HorizontalAlignment="Left" Fill="#F2F5F9" RadiusX="1" RadiusY="1" Margin="0,0,0,2.5" />
+                                                        <Grid Height="2.5">
+                                                            <Rectangle Fill="#26FFFFFF" RadiusX="1" RadiusY="1" />
+                                                            <Rectangle Width="28" HorizontalAlignment="Left" Fill="#22D3EE" RadiusX="1" RadiusY="1" />
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                            <Border CornerRadius="3" Background="#1EFFFFFF" BorderBrush="#26FFFFFF" BorderThickness="0.5" Padding="4,3">
+                                                <Grid>
+                                                    <Border Width="2" HorizontalAlignment="Left" CornerRadius="1" Background="#22D3EE" />
+                                                    <StackPanel Margin="5,0,0,0">
+                                                        <Rectangle Height="2.5" Width="20" HorizontalAlignment="Left" Fill="#D8E0EA" RadiusX="1" RadiusY="1" Margin="0,0,0,2.5" />
+                                                        <Grid Height="2.5">
+                                                            <Rectangle Fill="#26FFFFFF" RadiusX="1" RadiusY="1" />
+                                                            <Rectangle Width="18" HorizontalAlignment="Left" Fill="#22D3EE" RadiusX="1" RadiusY="1" />
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,22,0">
+                                        <TextBlock Text="{x:Static frame:Resources.SettingsUiThemeModern}" FontSize="14" FontWeight="SemiBold" />
+                                        <TextBlock Text="{x:Static frame:Resources.SettingsUiThemeModernSummary}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </RadioButton>
+                        </UniformGrid>
 
-                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupPosition}" Style="{StaticResource GroupHeader}" />
+                        <!-- 2. APPEARANCE (theme-specific only) -->
+                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupAppearance}" Style="{StaticResource GroupHeader}" />
+
+                        <!-- Modern Appearance options -->
+                        <StackPanel x:Name="ModernAppearancePanel" Visibility="{Binding Path=IsThemeModern, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                            <local:SettingRow Icon="&#xE790;" Header="{Binding Path=ThemeStyleHeaderLabel, Mode=OneWay}" Description="{x:Static frame:Resources.SettingsUiThemeStyleDesc}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="{DynamicResource SubtleHover}" CornerRadius="6" Padding="2">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleFrostedGlass}" IsChecked="{Binding Path=IsStylePresetFrostedGlass, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleSolid}" IsChecked="{Binding Path=IsStylePresetSolid, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleTransparent}" IsChecked="{Binding Path=IsStylePresetTransparent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleLight}" IsChecked="{Binding Path=IsStylePresetLight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border x:Name="StyleCustomBadge"
+                                            Visibility="{Binding Path=IsStyleCustom, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                                            Background="{DynamicResource AccentSoft}"
+                                            BorderBrush="{DynamicResource Accent}"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="8,4"
+                                            Margin="8,0,0,0"
+                                            VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Static frame:Resources.SettingsUiStyleCustom}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
+                                    </Border>
+                                </StackPanel>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE790;" Header="{x:Static frame:Resources.SettingsUiAccentColorHeader}" Description="{x:Static frame:Resources.SettingsUiAccentColorDesc}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource Swatch}" Background="{Binding Path=AccentColor, Mode=OneWay}" Tag="AccentColor" MouseLeftButtonDown="ColorBorder_MouseLeftButtonDown" ToolTip="{x:Static frame:Resources.SettingsUiPickColorTooltip}" />
+                                    <TextBox Style="{StaticResource ColorBox}" Text="{Binding Path=AccentColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                </StackPanel>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE9D9;" Header="{x:Static frame:Resources.SettingsUiAccentBarHeader}" Description="{x:Static frame:Resources.SettingsUiAccentBarDesc}">
+                                <Border Background="{DynamicResource SubtleHover}" CornerRadius="6" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="AccentBarStyle" Content="{x:Static frame:Resources.SettingsUiAccentBarLeft}" IsChecked="{Binding Path=IsAccentBarLeft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="AccentBarStyle" Content="{x:Static frame:Resources.SettingsUiAccentBarRight}" IsChecked="{Binding Path=IsAccentBarRight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="AccentBarStyle" Content="{x:Static frame:Resources.SettingsUiAccentBarOutline}" IsChecked="{Binding Path=IsAccentBarOutline, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="AccentBarStyle" Content="{x:Static frame:Resources.SettingsUiAccentBarOff}" IsChecked="{Binding Path=IsAccentBarOff, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Border>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE793;" Header="{x:Static frame:Resources.SettingsUiTextShadowHeader}" Description="{x:Static frame:Resources.SettingsUiTextShadowDesc}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=TextShadow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </local:SettingRow>
+                            <local:SettingRow x:Name="ModernGlassScopeRow" Icon="&#xF0E2;" Header="{x:Static frame:Resources.SettingsUiGlassScopeHeader}" Description="{x:Static frame:Resources.SettingsUiGlassScopeDesc}" Visibility="{Binding Path=ShowGlassScope, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                <Border Background="{DynamicResource SubtleHover}" CornerRadius="6" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="ModernGlassScope" Content="{x:Static frame:Resources.SettingsUiGlassScopeWholeSidebar}" IsChecked="{Binding Path=IsGlassScopeWholeSidebar, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="ModernGlassScope" Content="{x:Static frame:Resources.SettingsUiGlassScopeCardsOnly}" IsChecked="{Binding Path=IsGlassScopeCardsOnly, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Border>
+                            </local:SettingRow>
+                            <local:SettingRow x:Name="ModernBgOpacityRow" Icon="&#xE706;" Header="{x:Static frame:Resources.SettingsUiOpacityHeader}" Description="{x:Static frame:Resources.SettingsUiBgOpacityDesc}" Visibility="{Binding Path=ShowModernBgOpacity, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Slider x:Name="ModernBGOpacitySlider" Value="{Binding Path=BGOpacity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0.0" Maximum="1.0" LargeChange="0.1" TickFrequency="0.01" IsSnapToTickEnabled="True" />
+                                    <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=ModernBGOpacitySlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F2}}" PreviewTextInput="NumberBox_PreviewTextInput" />
+                                    <TextBlock Text="" Style="{StaticResource Unit}" />
+                                </StackPanel>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE8D2;" Header="{x:Static frame:Resources.SettingsUiFontHeader}" Description="{x:Static frame:Resources.SettingsUiFontDesc}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ComboBox Width="190" ItemsSource="{Binding Path=FontFamilyItems, Mode=OneWay}" SelectedValue="{Binding Path=FontOption, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Path=Name, Mode=OneWay}" FontFamily="{Binding Path=Family, Mode=OneWay}" FontSize="14" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <ComboBox Width="80" MinWidth="80" Margin="8,0,0,0" ItemsSource="{Binding Path=FontSettingItems, Mode=OneWay}" DisplayMemberPath="FontSize" SelectedValue="{Binding Path=FontSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsFontSizeTooltip}" />
+                                </StackPanel>
+                            </local:SettingRow>
+                        </StackPanel>
+
+                        <!-- Classic Appearance options -->
+                        <StackPanel x:Name="ClassicAppearancePanel" Visibility="{Binding Path=IsThemeClassic, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                            <local:SettingRow Icon="&#xE771;" Header="{x:Static frame:Resources.SettingsUiBgStyleHeader}" Description="{x:Static frame:Resources.SettingsUiBgStyleDesc}">
+                                <Border Background="{DynamicResource SubtleHover}" CornerRadius="6" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="BGMode" Content="{x:Static frame:Resources.SettingsUiBgSolid}" IsChecked="{Binding Path=BGModeSolid, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsUiBgSolidTooltip}" />
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="BGMode" Content="{x:Static frame:Resources.SettingsUiBgAccent}" IsChecked="{Binding Path=BGModeAccent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsUiBgAccentTooltip}" />
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="BGMode" Content="{x:Static frame:Resources.SettingsUiBgAcrylic}" IsChecked="{Binding Path=BGModeBlur, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsUiBgAcrylicTooltip}" />
+                                    </StackPanel>
+                                </Border>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE790;" Header="{x:Static frame:Resources.SettingsUiBgColorHeader}" Description="{x:Static frame:Resources.SettingsUiBgColorDesc}" IsEnabled="{Binding Path=BGModeAccent, Mode=OneWay, Converter={StaticResource BoolInverseConverter}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource Swatch}" Background="{Binding Path=BGColor, Mode=OneWay}" Tag="BGColor" MouseLeftButtonDown="ColorBorder_MouseLeftButtonDown" ToolTip="{x:Static frame:Resources.SettingsUiPickColorTooltip}" />
+                                    <TextBox Style="{StaticResource ColorBox}" Text="{Binding Path=BGColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                </StackPanel>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE706;" Header="{x:Static frame:Resources.SettingsUiOpacityHeader}" Description="{x:Static frame:Resources.SettingsUiBgOpacityDesc}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Slider x:Name="BGOpacitySlider" Value="{Binding Path=BGOpacity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0.0" Maximum="1.0" LargeChange="0.1" TickFrequency="0.01" IsSnapToTickEnabled="True" />
+                                    <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=BGOpacitySlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F2}}" PreviewTextInput="NumberBox_PreviewTextInput" />
+                                    <TextBlock Text="" Style="{StaticResource Unit}" />
+                                </StackPanel>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE9CA;" Header="{x:Static frame:Resources.SettingsUiBlurAmountHeader}" Description="{x:Static frame:Resources.SettingsUiBlurAmountDesc}" IsEnabled="{Binding Path=BGModeBlur, Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Slider x:Name="GlassBlurAmountSlider" Value="{Binding Path=GlassBlurAmount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0.0" Maximum="1.0" LargeChange="0.1" TickFrequency="0.01" IsSnapToTickEnabled="True" />
+                                    <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=GlassBlurAmountSlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F2}}" PreviewTextInput="NumberBox_PreviewTextInput" />
+                                    <TextBlock Text="" Style="{StaticResource Unit}" />
+                                </StackPanel>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xF0E2;" Header="{x:Static frame:Resources.SettingsUiCardPanelsHeader}" Description="{x:Static frame:Resources.SettingsUiCardPanelsDesc}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=UseCardStyle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </local:SettingRow>
+                            <local:SettingRow x:Name="ClassicGlassScopeRow" Icon="&#xF0E2;" Header="{x:Static frame:Resources.SettingsUiGlassScopeHeader}" Description="{x:Static frame:Resources.SettingsUiGlassScopeDesc}" Visibility="{Binding Path=ShowGlassScope, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                <Border Background="{DynamicResource SubtleHover}" CornerRadius="6" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="ClassicGlassScope" Content="{x:Static frame:Resources.SettingsUiGlassScopeWholeSidebar}" IsChecked="{Binding Path=IsGlassScopeWholeSidebar, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="ClassicGlassScope" Content="{x:Static frame:Resources.SettingsUiGlassScopeCardsOnly}" IsChecked="{Binding Path=IsGlassScopeCardsOnly, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Border>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE9D9;" Header="{x:Static frame:Resources.SettingsUiLoadBarsHeader}" Description="{x:Static frame:Resources.SettingsUiLoadBarsDesc}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=ShowAccentBars, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE790;" Header="{x:Static frame:Resources.SettingsUiBarColorHeader}" Description="{x:Static frame:Resources.SettingsUiBarColorDesc}" IsEnabled="{Binding Path=AccentColorEnabled}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource Swatch}" Background="{Binding Path=AccentColor, Mode=OneWay}" Tag="AccentColor" MouseLeftButtonDown="ColorBorder_MouseLeftButtonDown" ToolTip="{x:Static frame:Resources.SettingsUiPickColorTooltip}" />
+                                    <TextBox Style="{StaticResource ColorBox}" Text="{Binding Path=AccentColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                </StackPanel>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE8D2;" Header="{x:Static frame:Resources.SettingsUiFontHeader}" Description="{x:Static frame:Resources.SettingsUiFontDesc}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ComboBox Width="190" ItemsSource="{Binding Path=FontFamilyItems, Mode=OneWay}" SelectedValue="{Binding Path=FontOption, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Path=Name, Mode=OneWay}" FontFamily="{Binding Path=Family, Mode=OneWay}" FontSize="14" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <ComboBox Width="80" MinWidth="80" Margin="8,0,0,0" ItemsSource="{Binding Path=FontSettingItems, Mode=OneWay}" DisplayMemberPath="FontSize" SelectedValue="{Binding Path=FontSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsFontSizeTooltip}" />
+                                </StackPanel>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE8D3;" Header="{x:Static frame:Resources.SettingsFontColor}" Description="{x:Static frame:Resources.SettingsFontColorTooltip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource Swatch}" Background="{Binding Path=FontColor, Mode=OneWay}" Tag="FontColor" MouseLeftButtonDown="ColorBorder_MouseLeftButtonDown" ToolTip="{x:Static frame:Resources.SettingsUiPickColorTooltip}" />
+                                    <TextBox Style="{StaticResource ColorBox}" Text="{Binding Path=FontColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                </StackPanel>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE7BA;" Header="{x:Static frame:Resources.SettingsAlertFontColor}" Description="{x:Static frame:Resources.SettingsAlertFontColorTooltip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource Swatch}" Background="{Binding Path=AlertFontColor, Mode=OneWay}" Tag="AlertFontColor" MouseLeftButtonDown="ColorBorder_MouseLeftButtonDown" ToolTip="{x:Static frame:Resources.SettingsUiPickColorTooltip}" />
+                                    <TextBox Style="{StaticResource ColorBox}" Text="{Binding Path=AlertFontColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                </StackPanel>
+                            </local:SettingRow>
+                            <local:SettingRow Icon="&#xE793;" Header="{x:Static frame:Resources.SettingsUiTextShadowHeader}" Description="{x:Static frame:Resources.SettingsUiTextShadowDesc}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=TextShadow, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </local:SettingRow>
+                        </StackPanel>
+
+                        <!-- 3. LAYOUT (theme-independent) -->
+                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupLayout}" Style="{StaticResource GroupHeader}" />
                         <local:SettingRow Icon="&#xE7F4;" Header="{x:Static frame:Resources.SettingsScreen}" Description="{x:Static frame:Resources.SettingsScreenTooltip}">
                             <ComboBox Width="220" ItemsSource="{Binding Path=ScreenItems, Mode=OneWay}" DisplayMemberPath="Text" SelectedValuePath="Index" SelectedValue="{Binding Path=ScreenIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE90C;" Header="{x:Static frame:Resources.SettingsDock}" Description="{x:Static frame:Resources.SettingsDockTooltip}">
                             <ComboBox Width="220" ItemsSource="{Binding Path=DockEdgeItems, Mode=OneWay}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Path=DockEdge, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xE7C2;" Header="{x:Static frame:Resources.SettingsUiOffsetHeader}" Description="{x:Static frame:Resources.SettingsUiOffsetDesc}">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                    <TextBlock Text="X" Style="{StaticResource Unit}" Margin="0,0,10,0" MinWidth="0" ToolTip="{x:Static frame:Resources.SettingsHorizontalOffset}" />
-                                    <Slider x:Name="XOffsetSlider" Value="{Binding Path=XOffset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="-2000" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True" LargeChange="100" ValueChanged="OffsetSlider_ValueChanged" ToolTip="{x:Static frame:Resources.SettingsHorizontalOffsetTooltip}" />
-                                    <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=XOffsetSlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0}}" PreviewTextInput="NumberBox_PreviewTextInput" />
-                                    <TextBlock Text="px" Style="{StaticResource Unit}" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Y" Style="{StaticResource Unit}" Margin="0,0,10,0" MinWidth="0" ToolTip="{x:Static frame:Resources.SettingsVerticalOffset}" />
-                                    <Slider x:Name="YOffsetSlider" Value="{Binding Path=YOffset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="-2000" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True" LargeChange="100" ValueChanged="OffsetSlider_ValueChanged" ToolTip="{x:Static frame:Resources.SettingsVerticalOffsetTooltip}" />
-                                    <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=YOffsetSlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0}}" PreviewTextInput="NumberBox_PreviewTextInput" />
-                                    <TextBlock Text="px" Style="{StaticResource Unit}" />
-                                </StackPanel>
-                            </StackPanel>
-                        </local:SettingRow>
-
-                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupSize}" Style="{StaticResource GroupHeader}" />
                         <local:SettingRow Icon="&#xE8A9;" Header="{x:Static frame:Resources.SettingsSidebarWidth}" Description="{x:Static frame:Resources.SettingsSidebarWidthTooltip}">
                             <StackPanel Orientation="Horizontal">
                                 <Slider x:Name="SidebarWidthSlider" Value="{Binding Path=SidebarWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="100" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" LargeChange="50" />
@@ -234,7 +423,7 @@
                                 <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=AutoFitScale}" ToolTip="{x:Static frame:Resources.SettingsAutoFitScaleTooltip}" />
                             </StackPanel>
                         </local:SettingRow>
-                        <Border BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,4" Background="#FFF4CE" BorderBrush="#F2DFA0">
+                        <Border BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,4" Background="{DynamicResource WarningBannerBg}" BorderBrush="{DynamicResource WarningBannerBorder}">
                             <Border.Style>
                                 <Style TargetType="{x:Type Border}">
                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -250,16 +439,14 @@
                                 </Style>
                             </Border.Style>
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Left" Text="&#xE946;" Style="{StaticResource Glyph}" Foreground="#8A5300" Margin="0,0,10,0" />
-                                <TextBlock TextWrapping="Wrap" Foreground="#5C3B00">
+                                <TextBlock DockPanel.Dock="Left" Text="&#xE946;" Style="{StaticResource Glyph}" Foreground="{DynamicResource WarningBannerIcon}" Margin="0,0,10,0" />
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource WarningBannerText}">
                                     <TextBlock.Text>
                                         <Binding Path="MaxUIScale" Mode="OneWay" StringFormat="{x:Static frame:Resources.SettingsUiAutoFitCappedFormat}" />
                                     </TextBlock.Text>
                                 </TextBlock>
                             </DockPanel>
                         </Border>
-
-                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupBehavior}" Style="{StaticResource GroupHeader}" />
                         <local:SettingRow Icon="&#xE718;" Header="{x:Static frame:Resources.SettingsReserveSpace}" Description="{x:Static frame:Resources.SettingsReserveSpaceTooltip}">
                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=UseAppBar, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </local:SettingRow>
@@ -279,96 +466,8 @@
                         <local:SettingRow Icon="&#xE8B0;" Header="{x:Static frame:Resources.SettingsClickThrough}" Description="{x:Static frame:Resources.SettingsClickThroughTooltip}">
                             <CheckBox Style="{StaticResource Switch}" x:Name="ClickThroughCheckbox" Checked="ClickThroughCheckbox_Checked" IsChecked="{Binding Path=ClickThrough, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xED1A;" Header="{x:Static frame:Resources.SettingsInitiallyHidden}" Description="{x:Static frame:Resources.SettingsInitiallyHiddenTooltip}">
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=InitiallyHidden, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </local:SettingRow>
                         <local:SettingRow Icon="&#xE73F;" Header="{x:Static frame:Resources.SettingsCollapseMenuBar}" Description="{x:Static frame:Resources.SettingsCollapseMenuBarTooltip}">
                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=CollapseMenuBar, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </local:SettingRow>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- ================= APPEARANCE ================= -->
-            <TabItem Header="{x:Static frame:Resources.SettingsCustomizeTab}" Tag="&#xE771;">
-                <ScrollViewer Style="{StaticResource PageScroll}">
-                    <StackPanel Style="{StaticResource PageBody}">
-                        <TextBlock Text="{x:Static frame:Resources.SettingsCustomizeTab}" Style="{StaticResource PageTitle}" />
-
-                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupBackground}" Style="{StaticResource GroupHeader}" Margin="2,0,0,8" />
-                        <local:SettingRow Icon="&#xE771;" Header="{x:Static frame:Resources.SettingsUiBgStyleHeader}" Description="{x:Static frame:Resources.SettingsUiBgStyleDesc}">
-                            <Border Background="#0A000000" CornerRadius="6" Padding="2">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="BGMode" Content="{x:Static frame:Resources.SettingsUiBgSolid}" IsChecked="{Binding Path=BGModeSolid, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsUiBgSolidTooltip}" />
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="BGMode" Content="{x:Static frame:Resources.SettingsUiBgAccent}" IsChecked="{Binding Path=BGModeAccent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsUiBgAccentTooltip}" />
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="BGMode" Content="{x:Static frame:Resources.SettingsUiBgAcrylic}" IsChecked="{Binding Path=BGModeBlur, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsUiBgAcrylicTooltip}" />
-                                </StackPanel>
-                            </Border>
-                        </local:SettingRow>
-                        <local:SettingRow Icon="&#xE790;" Header="{x:Static frame:Resources.SettingsUiBgColorHeader}" Description="{x:Static frame:Resources.SettingsUiBgColorDesc}" IsEnabled="{Binding Path=BGModeAccent, Mode=OneWay, Converter={StaticResource BoolInverseConverter}}">
-                            <StackPanel Orientation="Horizontal">
-                                <Border Style="{StaticResource Swatch}" Background="{Binding Path=BGColor, Mode=OneWay}" Tag="BGColor" MouseLeftButtonDown="ColorBorder_MouseLeftButtonDown" ToolTip="{x:Static frame:Resources.SettingsUiPickColorTooltip}" />
-                                <TextBox Style="{StaticResource ColorBox}" Text="{Binding Path=BGColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-                            </StackPanel>
-                        </local:SettingRow>
-                        <local:SettingRow Icon="&#xE706;" Header="{x:Static frame:Resources.SettingsUiOpacityHeader}" Description="{x:Static frame:Resources.SettingsUiBgOpacityDesc}">
-                            <StackPanel Orientation="Horizontal">
-                                <Slider x:Name="BGOpacitySlider" Value="{Binding Path=BGOpacity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0.0" Maximum="1.0" LargeChange="0.1" TickFrequency="0.01" IsSnapToTickEnabled="True" />
-                                <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=BGOpacitySlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F2}}" PreviewTextInput="NumberBox_PreviewTextInput" />
-                                <TextBlock Text="" Style="{StaticResource Unit}" />
-                            </StackPanel>
-                        </local:SettingRow>
-                        <local:SettingRow Icon="&#xE9CA;" Header="{x:Static frame:Resources.SettingsUiBlurAmountHeader}" Description="{x:Static frame:Resources.SettingsUiBlurAmountDesc}" IsEnabled="{Binding Path=BGModeBlur, Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal">
-                                <Slider x:Name="GlassBlurAmountSlider" Value="{Binding Path=GlassBlurAmount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0.0" Maximum="1.0" LargeChange="0.1" TickFrequency="0.01" IsSnapToTickEnabled="True" />
-                                <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=GlassBlurAmountSlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F2}}" PreviewTextInput="NumberBox_PreviewTextInput" />
-                                <TextBlock Text="" Style="{StaticResource Unit}" />
-                            </StackPanel>
-                        </local:SettingRow>
-
-                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupPanels}" Style="{StaticResource GroupHeader}" />
-                        <local:SettingRow Icon="&#xF0E2;" Header="{x:Static frame:Resources.SettingsUiCardPanelsHeader}" Description="{x:Static frame:Resources.SettingsUiCardPanelsDesc}">
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=UseCardStyle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </local:SettingRow>
-                        <local:SettingRow Icon="&#xE9D9;" Header="{x:Static frame:Resources.SettingsUiLoadBarsHeader}" Description="{x:Static frame:Resources.SettingsUiLoadBarsDesc}">
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=ShowAccentBars, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </local:SettingRow>
-                        <local:SettingRow Icon="&#xE790;" Header="{x:Static frame:Resources.SettingsUiBarColorHeader}" Description="{x:Static frame:Resources.SettingsUiBarColorDesc}" IsEnabled="{Binding Path=AccentColorEnabled}">
-                            <StackPanel Orientation="Horizontal">
-                                <Border Style="{StaticResource Swatch}" Background="{Binding Path=AccentColor, Mode=OneWay}" Tag="AccentColor" MouseLeftButtonDown="ColorBorder_MouseLeftButtonDown" ToolTip="{x:Static frame:Resources.SettingsUiPickColorTooltip}" />
-                                <TextBox Style="{StaticResource ColorBox}" Text="{Binding Path=AccentColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-                            </StackPanel>
-                        </local:SettingRow>
-
-                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupText}" Style="{StaticResource GroupHeader}" />
-                        <local:SettingRow Icon="&#xE8D2;" Header="{x:Static frame:Resources.SettingsUiFontHeader}" Description="{x:Static frame:Resources.SettingsUiFontDesc}">
-                            <StackPanel Orientation="Horizontal">
-                                <ComboBox Width="190" ItemsSource="{Binding Path=FontFamilyItems, Mode=OneWay}" SelectedValue="{Binding Path=FontOption, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Path=Name, Mode=OneWay}" FontFamily="{Binding Path=Family, Mode=OneWay}" FontSize="14" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                                <ComboBox Width="80" MinWidth="80" Margin="8,0,0,0" ItemsSource="{Binding Path=FontSettingItems, Mode=OneWay}" DisplayMemberPath="FontSize" SelectedValue="{Binding Path=FontSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsFontSizeTooltip}" />
-                            </StackPanel>
-                        </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8D3;" Header="{x:Static frame:Resources.SettingsFontColor}" Description="{x:Static frame:Resources.SettingsFontColorTooltip}">
-                            <StackPanel Orientation="Horizontal">
-                                <Border Style="{StaticResource Swatch}" Background="{Binding Path=FontColor, Mode=OneWay}" Tag="FontColor" MouseLeftButtonDown="ColorBorder_MouseLeftButtonDown" ToolTip="{x:Static frame:Resources.SettingsUiPickColorTooltip}" />
-                                <TextBox Style="{StaticResource ColorBox}" Text="{Binding Path=FontColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-                            </StackPanel>
-                        </local:SettingRow>
-                        <local:SettingRow Icon="&#xE8E4;" Header="{x:Static frame:Resources.SettingsUiAlignmentHeader}" Description="{x:Static frame:Resources.SettingsUiAlignmentDesc}">
-                            <StackPanel Orientation="Horizontal">
-                                <ComboBox Width="130" MinWidth="130" ItemsSource="{Binding Path=TextAlignItems, Mode=OneWay}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Path=TextAlign, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsTextAlignTooltip}" />
-                                <ComboBox Width="130" MinWidth="130" Margin="8,0,0,0" ItemsSource="{Binding Path=ContentVerticalAlignItems, Mode=OneWay}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Path=ContentVerticalAlign, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsUiVerticalAlignTooltip}" />
-                            </StackPanel>
-                        </local:SettingRow>
-
-                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupHeader}" Style="{StaticResource GroupHeader}" />
-                        <local:SettingRow Icon="&#xE977;" Header="{x:Static frame:Resources.SettingsShowMachineName}" Description="{x:Static frame:Resources.SettingsShowMachineNameTooltip}">
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=ShowMachineName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </local:SettingRow>
                         <local:SettingRow Icon="&#xE823;" Header="{x:Static frame:Resources.SettingsShowClock}" Description="{x:Static frame:Resources.SettingsShowClockTooltip}">
                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=ShowClock, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -377,19 +476,91 @@
                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=Clock24HR, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </local:SettingRow>
                         <local:SettingRow Header="{x:Static frame:Resources.SettingsDateFormat}" Description="{x:Static frame:Resources.SettingsDateFormatTooltip}" IsEnabled="{Binding Path=ShowClock, Mode=OneWay}" Margin="36,0,0,4">
-                            <ComboBox Width="220" ItemsSource="{Binding Path=DateSettingItems}" DisplayMemberPath="Display" SelectedValue="{Binding Path=DateSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <ComboBox Width="280" ItemsSource="{Binding Path=DateSettingItems}" DisplayMemberPath="Display" SelectedValue="{Binding Path=SelectedDateSetting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </local:SettingRow>
-
-                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupAlerts}" Style="{StaticResource GroupHeader}" />
-                        <local:SettingRow Icon="&#xE7BA;" Header="{x:Static frame:Resources.SettingsAlertFontColor}" Description="{x:Static frame:Resources.SettingsAlertFontColorTooltip}">
-                            <StackPanel Orientation="Horizontal">
-                                <Border Style="{StaticResource Swatch}" Background="{Binding Path=AlertFontColor, Mode=OneWay}" Tag="AlertFontColor" MouseLeftButtonDown="ColorBorder_MouseLeftButtonDown" ToolTip="{x:Static frame:Resources.SettingsUiPickColorTooltip}" />
-                                <TextBox Style="{StaticResource ColorBox}" Text="{Binding Path=AlertFontColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                        <local:SettingRow Header="{x:Static frame:Resources.SettingsDateFormatCustomHeader}" Description="{x:Static frame:Resources.SettingsDateFormatCustomDesc}" IsEnabled="{Binding Path=ShowClock, Mode=OneWay}" Margin="36,0,0,4" Visibility="{Binding Path=IsCustomDateFormat, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Vertical" Width="280">
+                                <TextBox Text="{Binding Path=CustomDateFormat, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Margin="2,4,0,0" FontSize="11.5" Text="{Binding Path=CustomDatePreview, Mode=OneWay}" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Path=IsCustomDateFormatValid, Mode=OneWay}" Value="False">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
                         </local:SettingRow>
-                        <local:SettingRow Icon="&#xEA8F;" Header="{x:Static frame:Resources.SettingsAlertBlink}" Description="{x:Static frame:Resources.SettingsAlertBlinkTooltip}">
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=AlertBlink, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <local:SettingRow Icon="&#xE916;" Header="{x:Static frame:Resources.SettingsPollingInterval}" Description="{x:Static frame:Resources.SettingsPollingIntervalTooltip}">
+                            <StackPanel Orientation="Horizontal">
+                                <Slider x:Name="PollingIntervalSlider" Value="{Binding Path=PollingInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="100" Maximum="5000" TickFrequency="100" IsSnapToTickEnabled="True" LargeChange="1000" />
+                                <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=PollingIntervalSlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0}}" PreviewTextInput="NumberBox_PreviewTextInput" />
+                                <TextBlock Text="ms" Style="{StaticResource Unit}" />
+                            </StackPanel>
                         </local:SettingRow>
+
+                        <!-- 4. ADVANCED (collapsed expander for rarely-used options) -->
+                        <Expander x:Name="LayoutAdvancedExpander" Style="{StaticResource SectionExpander}" IsExpanded="False">
+                            <Expander.Header>
+                                <StackPanel>
+                                    <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupAdvanced}" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupAdvancedDesc}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Expander.Header>
+                            <StackPanel>
+                                <local:SettingRow Icon="&#xE7C2;" Header="{x:Static frame:Resources.SettingsUiOffsetHeader}" Description="{x:Static frame:Resources.SettingsUiOffsetDesc}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                            <TextBlock Text="X" Style="{StaticResource Unit}" Margin="0,0,10,0" MinWidth="0" ToolTip="{x:Static frame:Resources.SettingsHorizontalOffset}" />
+                                            <Slider x:Name="XOffsetSlider" Value="{Binding Path=XOffset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="-2000" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True" LargeChange="100" ValueChanged="OffsetSlider_ValueChanged" ToolTip="{x:Static frame:Resources.SettingsHorizontalOffsetTooltip}" />
+                                            <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=XOffsetSlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0}}" PreviewTextInput="NumberBox_PreviewTextInput" />
+                                            <TextBlock Text="px" Style="{StaticResource Unit}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="Y" Style="{StaticResource Unit}" Margin="0,0,10,0" MinWidth="0" ToolTip="{x:Static frame:Resources.SettingsVerticalOffset}" />
+                                            <Slider x:Name="YOffsetSlider" Value="{Binding Path=YOffset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="-2000" Maximum="2000" TickFrequency="1" IsSnapToTickEnabled="True" LargeChange="100" ValueChanged="OffsetSlider_ValueChanged" ToolTip="{x:Static frame:Resources.SettingsVerticalOffsetTooltip}" />
+                                            <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=YOffsetSlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:0}}" PreviewTextInput="NumberBox_PreviewTextInput" />
+                                            <TextBlock Text="px" Style="{StaticResource Unit}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </local:SettingRow>
+                                <local:SettingRow Icon="&#xED1A;" Header="{x:Static frame:Resources.SettingsInitiallyHidden}" Description="{x:Static frame:Resources.SettingsInitiallyHiddenTooltip}">
+                                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=InitiallyHidden, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </local:SettingRow>
+                                <local:SettingRow Icon="&#xE977;" Header="{x:Static frame:Resources.SettingsShowMachineName}" Description="{x:Static frame:Resources.SettingsShowMachineNameTooltip}">
+                                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=ShowMachineName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </local:SettingRow>
+                                <local:SettingRow Icon="&#xE8E4;" Header="{x:Static frame:Resources.SettingsUiAlignmentHeader}" Description="{x:Static frame:Resources.SettingsUiAlignmentDesc}" Visibility="{Binding Path=IsThemeClassic, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ComboBox Width="130" MinWidth="130" ItemsSource="{Binding Path=TextAlignItems, Mode=OneWay}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Path=TextAlign, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsTextAlignTooltip}" />
+                                        <ComboBox Width="130" MinWidth="130" Margin="8,0,0,0" ItemsSource="{Binding Path=ContentVerticalAlignItems, Mode=OneWay}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Path=ContentVerticalAlign, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsUiVerticalAlignTooltip}" />
+                                    </StackPanel>
+                                </local:SettingRow>
+                                <local:SettingRow Icon="&#xE8E4;" Header="{x:Static frame:Resources.SettingsUiVerticalAlignHeader}" Description="{x:Static frame:Resources.SettingsUiVerticalAlignDesc}" Visibility="{Binding Path=IsThemeModern, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                    <ComboBox Width="150" MinWidth="150" ItemsSource="{Binding Path=ContentVerticalAlignItems, Mode=OneWay}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Path=ContentVerticalAlign, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsUiVerticalAlignTooltip}" />
+                                </local:SettingRow>
+                                <local:SettingRow Icon="&#xE9CA;" Header="{x:Static frame:Resources.SettingsUiBlurAmountHeader}" Description="{x:Static frame:Resources.SettingsUiBlurAmountDesc}" Visibility="{Binding Path=ShowModernGlassBlur, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Slider x:Name="ModernGlassBlurAmountSlider" Value="{Binding Path=GlassBlurAmount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Minimum="0.0" Maximum="1.0" LargeChange="0.1" TickFrequency="0.01" IsSnapToTickEnabled="True" />
+                                        <TextBox Style="{StaticResource NumBox}" Text="{Binding ElementName=ModernGlassBlurAmountSlider, Path=Value, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F2}}" PreviewTextInput="NumberBox_PreviewTextInput" />
+                                        <TextBlock Text="" Style="{StaticResource Unit}" />
+                                    </StackPanel>
+                                </local:SettingRow>
+                                <local:SettingRow Icon="&#xE7BA;" Header="{x:Static frame:Resources.SettingsAlertFontColor}" Description="{x:Static frame:Resources.SettingsAlertFontColorTooltip}" Visibility="{Binding Path=IsThemeModern, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Style="{StaticResource Swatch}" Background="{Binding Path=AlertFontColor, Mode=OneWay}" Tag="AlertFontColor" MouseLeftButtonDown="ColorBorder_MouseLeftButtonDown" ToolTip="{x:Static frame:Resources.SettingsUiPickColorTooltip}" />
+                                        <TextBox Style="{StaticResource ColorBox}" Text="{Binding Path=AlertFontColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                    </StackPanel>
+                                </local:SettingRow>
+                                <local:SettingRow Icon="&#xEA8F;" Header="{x:Static frame:Resources.SettingsAlertBlink}" Description="{x:Static frame:Resources.SettingsAlertBlinkTooltip}">
+                                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Path=AlertBlink, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </local:SettingRow>
+                            </StackPanel>
+                        </Expander>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -435,7 +606,7 @@
                                                 <Setter TargetName="ItemName" Property="FontWeight" Value="SemiBold" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Path=Enabled}" Value="False">
-                                                <Setter TargetName="ItemName" Property="Foreground" Value="{StaticResource TextTertiary}" />
+                                                <Setter TargetName="ItemName" Property="Foreground" Value="{DynamicResource TextTertiary}" />
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
@@ -510,7 +681,7 @@
                                                             <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
-                                                        <Border Grid.Column="0" Width="32" Height="32" CornerRadius="7" Background="#0A000000" VerticalAlignment="Center">
+                                                        <Border Grid.Column="0" Width="32" Height="32" CornerRadius="7" Background="{DynamicResource SubtleHover}" VerticalAlignment="Center">
                                                             <Path Width="18" Height="18" Stretch="Uniform" Data="{Binding Path=ID, Converter={StaticResource ProviderGeometry}}" Fill="{Binding Path=ID, Converter={StaticResource ProviderBrush}}" />
                                                         </Border>
                                                         <TextBox Grid.Column="1" Style="{StaticResource InlineEdit}" Text="{Binding Path=Name, Mode=TwoWay}" MinWidth="120" Margin="8,0,8,0" VerticalAlignment="Center" ToolTip="{x:Static frame:Resources.SettingsHardwareNameTooltip}" />
@@ -641,21 +812,60 @@
                                     <ItemsControl ItemsSource="{Binding Path=HardwareOC}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Grid Height="40" Margin="4,0">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBox Grid.Column="0" Style="{StaticResource InlineEdit}" FontWeight="Normal" Text="{Binding Path=Name, Mode=TwoWay}" VerticalAlignment="Center" ToolTip="{x:Static frame:Resources.SettingsHardwareNameTooltip}" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Path=Status, Mode=OneWay}" Visibility="{Binding Path=Status, Converter={StaticResource EmptyToCollapsed}}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0">
-                                                        <Button Style="{StaticResource IconButton}" Content="&#xE70E;" FontSize="10" Click="HardwareUp_Click" ToolTip="{x:Static frame:Resources.SettingsUiMoveUpTooltip}" />
-                                                        <Button Style="{StaticResource IconButton}" Content="&#xE70D;" FontSize="10" Click="HardwareDown_Click" ToolTip="{x:Static frame:Resources.SettingsUiMoveDownTooltip}" />
-                                                    </StackPanel>
-                                                    <CheckBox Grid.Column="3" Style="{StaticResource SwitchCompact}" IsChecked="{Binding Path=Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsHardwareEnabledTooltip}" />
-                                                </Grid>
+                                                <StackPanel Margin="4,0">
+                                                    <Grid Height="40">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBox Grid.Column="0" Style="{StaticResource InlineEdit}" FontWeight="Normal" Text="{Binding Path=Name, Mode=TwoWay}" VerticalAlignment="Center" ToolTip="{x:Static frame:Resources.SettingsHardwareNameTooltip}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Path=Status, Mode=OneWay}" Visibility="{Binding Path=Status, Converter={StaticResource EmptyToCollapsed}}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0">
+                                                            <Button Style="{StaticResource IconButton}" Content="&#xE70E;" FontSize="10" Click="HardwareUp_Click" ToolTip="{x:Static frame:Resources.SettingsUiMoveUpTooltip}" />
+                                                            <Button Style="{StaticResource IconButton}" Content="&#xE70D;" FontSize="10" Click="HardwareDown_Click" ToolTip="{x:Static frame:Resources.SettingsUiMoveDownTooltip}" />
+                                                        </StackPanel>
+                                                        <CheckBox Grid.Column="3" Style="{StaticResource SwitchCompact}" IsChecked="{Binding Path=Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{x:Static frame:Resources.SettingsHardwareEnabledTooltip}" />
+                                                    </Grid>
+
+                                                    <!-- Per-hardware metric toggles (wired for Network; generic via HardwareConfig.MetricToggles) -->
+                                                    <Border x:Name="HardwareMetricsPanel"
+                                                            Margin="6,0,2,4"
+                                                            Padding="0,0,0,4"
+                                                            BorderBrush="{DynamicResource Divider}"
+                                                            BorderThickness="0,0,0,1"
+                                                            Visibility="{Binding Path=HasMetricToggles, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                                        <DockPanel LastChildFill="True">
+                                                            <Button DockPanel.Dock="Right"
+                                                                    Content="{x:Static frame:Resources.SettingsHardwareMetricsReset}"
+                                                                    Click="HardwareResetMetrics_Click"
+                                                                    IsEnabled="{Binding Path=HasMetricOverrides, Mode=OneWay}"
+                                                                    VerticalAlignment="Top"
+                                                                    Margin="8,0,0,6"
+                                                                    Padding="8,3"
+                                                                    FontSize="11.5"
+                                                                    ToolTip="{x:Static frame:Resources.SettingsHardwareMetricsResetTooltip}" />
+                                                            <ItemsControl ItemsSource="{Binding Path=MetricToggles, Mode=OneWay}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <WrapPanel Orientation="Horizontal" />
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <CheckBox Style="{StaticResource Chip}" Content="{Binding Path=Name, Mode=OneWay}" IsChecked="{Binding Path=IsOn, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </DockPanel>
+                                                    </Border>
+                                                </StackPanel>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding Path=Enabled}" Value="False">
+                                                        <Setter TargetName="HardwareMetricsPanel" Property="Opacity" Value="0.55" />
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -816,24 +1026,24 @@
                         <Border CornerRadius="6" Padding="14,10" Margin="0,0,0,12" BorderThickness="1">
                             <Border.Style>
                                 <Style TargetType="{x:Type Border}">
-                                    <Setter Property="Background" Value="#FFF4CE" />
-                                    <Setter Property="BorderBrush" Value="#F2DFA0" />
+                                    <Setter Property="Background" Value="{DynamicResource WarningBannerBg}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource WarningBannerBorder}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Path=RTSSDetected}" Value="True">
-                                            <Setter Property="Background" Value="#DFF6DD" />
-                                            <Setter Property="BorderBrush" Value="#B5E3B1" />
+                                            <Setter Property="Background" Value="{DynamicResource SuccessBannerBg}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBannerBorder}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
                             <Grid>
                                 <DockPanel Visibility="{Binding Path=RTSSDetected, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
-                                    <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Foreground="#8A5300" Margin="0,0,10,0" />
-                                    <TextBlock TextWrapping="Wrap" Foreground="#5C3B00" Text="{x:Static frame:Resources.SettingsUiRtssNotDetected}" />
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Foreground="{DynamicResource WarningBannerIcon}" Margin="0,0,10,0" />
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource WarningBannerText}" Text="{x:Static frame:Resources.SettingsUiRtssNotDetected}" />
                                 </DockPanel>
                                 <DockPanel Visibility="{Binding Path=RTSSDetected, Converter={StaticResource BoolToVisibility}}">
-                                    <TextBlock DockPanel.Dock="Left" Text="&#xE73E;" Style="{StaticResource Glyph}" Foreground="#0F7B0F" Margin="0,0,10,0" />
-                                    <TextBlock TextWrapping="Wrap" Foreground="#0B4A0B" Text="{x:Static frame:Resources.SettingsUiRtssDetected}" />
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE73E;" Style="{StaticResource Glyph}" Foreground="{DynamicResource SuccessText}" Margin="0,0,10,0" />
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SuccessBannerText}" Text="{x:Static frame:Resources.SettingsUiRtssDetected}" />
                                 </DockPanel>
                             </Grid>
                         </Border>
@@ -863,8 +1073,8 @@
 
                         <Border Style="{StaticResource Card}" Padding="18,16">
                             <DockPanel>
-                                <Border DockPanel.Dock="Left" Width="48" Height="48" CornerRadius="10" Background="{StaticResource Accent}" Margin="0,0,16,0">
-                                    <TextBlock Text="&#xE9D9;" Style="{StaticResource Glyph}" FontSize="22" Foreground="White" />
+                                <Border DockPanel.Dock="Left" Width="48" Height="48" CornerRadius="10" Background="{DynamicResource Accent}" Margin="0,0,16,0">
+                                    <TextBlock Text="&#xE9D9;" Style="{StaticResource Glyph}" FontSize="22" Foreground="{DynamicResource AccentForeground}" />
                                 </Border>
                                 <Button DockPanel.Dock="Right" Click="CheckUpdate_Click" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
@@ -891,11 +1101,11 @@
             </TabItem>
         </TabControl>
         </DockPanel>
-        <Border x:Name="BusyOverlay" Visibility="Collapsed" Background="#B3EEF0F3" CornerRadius="0,0,5,5" IsHitTestVisible="True">
+        <Border x:Name="BusyOverlay" Visibility="Collapsed" Background="{DynamicResource BusyOverlayBg}" CornerRadius="0,0,5,5" IsHitTestVisible="True">
             <Border Style="{StaticResource Card}" Padding="28,22" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="260">
                 <StackPanel HorizontalAlignment="Center">
-                    <ProgressBar IsIndeterminate="True" Width="220" Height="4" Margin="0,0,0,12" Foreground="{StaticResource Accent}" Background="#22000000" BorderThickness="0" />
-                    <TextBlock Text="{x:Static frame:Resources.SettingsUiApplyingChanges}" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Center" />
+                    <ProgressBar IsIndeterminate="True" Width="220" Height="4" Margin="0,0,0,12" Foreground="{DynamicResource Accent}" Background="{DynamicResource BusyProgressTrack}" BorderThickness="0" />
+                    <TextBlock Text="{x:Static frame:Resources.SettingsUiApplyingChanges}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center" />
                 </StackPanel>
             </Border>
         </Border>

@@ -8,16 +8,25 @@
         ResizeMode="NoResize"
         WindowStyle="ToolWindow"
         ShowInTaskbar="False"
-        Topmost="True">
+        Topmost="True"
+        Background="{DynamicResource WindowBg}"
+        Foreground="{DynamicResource TextPrimary}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="SettingsTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock x:Name="MessageText" Grid.Row="0" TextWrapping="Wrap" Margin="0,0,0,16" />
+        <TextBlock x:Name="MessageText" Grid.Row="0" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" Margin="0,0,0,16" />
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button x:Name="LaterButton" Content="Later" Width="80" Height="26" Margin="0,0,8,0" Click="LaterButton_Click" />
-            <Button x:Name="ReloadButton" Content="Reload Now" Width="100" Height="26" Click="ReloadButton_Click" IsDefault="True" />
+            <Button x:Name="LaterButton" Content="Later" MinWidth="80" Height="30" Margin="0,0,8,0" Click="LaterButton_Click" />
+            <Button x:Name="ReloadButton" Content="Reload Now" Style="{StaticResource AccentButton}" MinWidth="100" Height="30" Click="ReloadButton_Click" IsDefault="True" />
         </StackPanel>
     </Grid>
 </Window>

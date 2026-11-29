@@ -117,7 +117,9 @@ namespace SidebarDiagnostics.Monitoring
 
         public void Update(double value)
         {
-            if (Text != null && Value == value) return;
+            if (_hasRawValue && _lastRawValue == value) return;
+            _hasRawValue = true;
+            _lastRawValue = value;
 
             double _val = value;
 
@@ -156,25 +158,48 @@ namespace SidebarDiagnostics.Monitoring
                 IsAlert = false;
             }
 
+            double rounded = _val.Round(_round);
+            string append = Append ?? string.Empty;
+
+            if (_text != null && _hasLastFormatted && _lastFormattedRounded == rounded && string.Equals(_lastFormattedAppend, append, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _hasLastFormatted = true;
+            _lastFormattedRounded = rounded;
+            _lastFormattedAppend = append;
+
+            Span<char> buffer = stackalloc char[64];
+            if (rounded.TryFormat(buffer, out int written, "#,##0.##") && written + append.Length <= buffer.Length)
+            {
+                append.AsSpan().CopyTo(buffer.Slice(written));
+                ReadOnlySpan<char> candidate = buffer.Slice(0, written + append.Length);
+                if (_text != null && candidate.SequenceEqual(_text.AsSpan()))
+                {
+                    return;
+                }
+
+                Text = new string(candidate);
+                return;
+            }
+
             Text = string.Format(
                 "{0:#,##0.##}{1}",
-                _val.Round(_round),
-                Append
+                rounded,
+                append
                 );
         }
 
         public void NotifyPropertyChanged(string propertyName)
         {
-            if (PropertyChanged == null)
+            PropertyChangedEventHandler handler = PropertyChanged;
+            if (handler == null)
             {
                 return;
             }
 
-            UiNotify.Post(this, propertyName, () =>
-            {
-                var _h = PropertyChanged;
-                if (_h != null) _h(this, new PropertyChangedEventArgs(propertyName));
-            });
+            UiNotify.PostPropertyChanged(this, handler, propertyName);
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -288,7 +313,15 @@ namespace SidebarDiagnostics.Monitoring
                 _nValue = value;
 
                 NotifyPropertyChanged("nValue");
-                NotifyPropertyChanged("BarPercent");
+                if (HasBar && !_barPercentOverride.HasValue)
+                {
+                    if (!_hasNotifiedBarPercent || Math.Abs(value - _lastNotifiedBarPercent) >= 0.05d)
+                    {
+                        _hasNotifiedBarPercent = true;
+                        _lastNotifiedBarPercent = value;
+                        NotifyPropertyChanged("BarPercent");
+                    }
+                }
             }
         }
 
@@ -331,7 +364,10 @@ namespace SidebarDiagnostics.Monitoring
                 _text = value;
 
                 NotifyPropertyChanged("Text");
-                NotifyPropertyChanged("ModernText");
+                if (_modernTextOverride == null)
+                {
+                    NotifyPropertyChanged("ModernText");
+                }
             }
         }
 
@@ -456,7 +492,39 @@ namespace SidebarDiagnostics.Monitoring
             NotifyPropertyChanged("AlertColor");
         }
 
+        public void RefreshAlertAppearance()
+        {
+            if (_isAlert)
+            {
+                if (Framework.Settings.Instance.AlertBlink && !_blinking)
+                {
+                    _blinking = true;
+                    AlertBlinker.Subscribe(this);
+                }
+                else if (!Framework.Settings.Instance.AlertBlink && _blinking)
+                {
+                    _blinking = false;
+                    AlertBlinker.Unsubscribe(this);
+                }
+
+                NotifyPropertyChanged("AlertColor");
+            }
+            else if (_blinking)
+            {
+                _blinking = false;
+                AlertBlinker.Unsubscribe(this);
+            }
+        }
+
         private bool _blinking = false;
+
+        private bool _hasRawValue;
+        private double _lastRawValue;
+        private bool _hasLastFormatted;
+        private double _lastFormattedRounded;
+        private string _lastFormattedAppend;
+        private bool _hasNotifiedBarPercent;
+        private double _lastNotifiedBarPercent;
 
         protected iConverter _converter { get; set; }
 
@@ -477,19 +545,59 @@ namespace SidebarDiagnostics.Monitoring
 
         private static DispatcherTimer _timer;
 
+        private static bool _paused;
+
         public static bool Flag { get; private set; }
+
+        public static void SetPaused(bool paused)
+        {
+            bool changed;
+            bool hasSubscribers;
+            lock (_lock)
+            {
+                changed = _paused != paused;
+                _paused = paused;
+                hasSubscribers = _subscribers.Count > 0;
+            }
+
+            if (!changed)
+            {
+                return;
+            }
+
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            {
+                return;
+            }
+
+            if (paused)
+            {
+                dispatcher.BeginInvoke((Action)PauseTimer);
+            }
+            else if (hasSubscribers)
+            {
+                dispatcher.BeginInvoke((Action)EnsureTimer);
+            }
+        }
 
         public static void Subscribe(BaseMetric metric)
         {
+            bool shouldStart;
             lock (_lock)
             {
                 if (!_subscribers.Contains(metric))
                 {
                     _subscribers.Add(metric);
                 }
+
+                shouldStart = !_paused;
             }
 
-            App.Current?.Dispatcher.BeginInvoke((Action)EnsureTimer);
+            if (shouldStart)
+            {
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke((Action)EnsureTimer);
+            }
         }
 
         public static void Unsubscribe(BaseMetric metric)
@@ -504,7 +612,7 @@ namespace SidebarDiagnostics.Monitoring
 
             if (_empty)
             {
-                App.Current?.Dispatcher.BeginInvoke((Action)StopTimer);
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke((Action)StopTimer);
             }
         }
 
@@ -512,16 +620,35 @@ namespace SidebarDiagnostics.Monitoring
         {
             lock (_lock)
             {
-                if (_timer != null || _subscribers.Count == 0)
+                if (_paused || _timer != null || _subscribers.Count == 0)
                 {
                     return;
                 }
             }
 
-            _timer = new DispatcherTimer(DispatcherPriority.Background, App.Current.Dispatcher);
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher == null)
+            {
+                return;
+            }
+
+            _timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher);
             _timer.Interval = TimeSpan.FromSeconds(0.5d);
             _timer.Tick += Timer_Tick;
             _timer.Start();
+        }
+
+        private static void PauseTimer()
+        {
+            if (_timer == null)
+            {
+                return;
+            }
+
+            _timer.Stop();
+            _timer.Tick -= Timer_Tick;
+            _timer = null;
+            Flag = false;
         }
 
         private static void StopTimer()
@@ -639,9 +766,27 @@ namespace SidebarDiagnostics.Monitoring
 
             if (totalGB > 0d)
             {
+                int roundedTotal = (int)Math.Round(totalGB);
+                int usedTenth = (int)Math.Round(Value * 10d);
                 double pct = Math.Max(0d, Math.Min(100d, (Value / totalGB) * 100d));
-                string modernText = string.Format("{0:0.0} / {1:0} GB", Value, Math.Round(totalGB));
-                SetModernDisplay(modernText, true, pct);
+                int pctTenth = (int)Math.Round(pct * 10d);
+
+                if (_hasModernCache && usedTenth == _lastUsedTenth && roundedTotal == _lastTotalRounded)
+                {
+                    if (pctTenth != _lastPctTenth)
+                    {
+                        _lastPctTenth = pctTenth;
+                        SetModernDisplay(_cachedModernText, true, pct);
+                    }
+                    return;
+                }
+
+                _hasModernCache = true;
+                _lastUsedTenth = usedTenth;
+                _lastTotalRounded = roundedTotal;
+                _lastPctTenth = pctTenth;
+                _cachedModernText = string.Format("{0:0.0} / {1:0} GB", Value, roundedTotal);
+                SetModernDisplay(_cachedModernText, true, pct);
             }
         }
 
@@ -656,6 +801,11 @@ namespace SidebarDiagnostics.Monitoring
 
         private ISensor _freeSensor;
         private readonly double _fallbackTotalGB;
+        private bool _hasModernCache;
+        private int _lastUsedTenth;
+        private int _lastTotalRounded;
+        private int _lastPctTenth;
+        private string _cachedModernText;
     }
 
     public class GPUVRAMMLoadMetric : BaseMetric
@@ -706,32 +856,64 @@ namespace SidebarDiagnostics.Monitoring
                 float used = _memoryUsedSensor.Value.Value;
                 float total = _memoryTotalSensor.Value.Value;
 
+                if (_hasLastVram && _lastUsedRaw == used && _lastTotalRaw == total)
+                {
+                    return;
+                }
+
+                _hasLastVram = true;
+                _lastUsedRaw = used;
+                _lastTotalRaw = total;
+
                 // LibreHardwareMonitor 0.9.7+ removed SensorType.SmallData and reports SensorType.Data in bytes.
                 float usedMB = used / 1048576f;
                 float totalMB = total / 1048576f;
 
                 if (_showAsData)
                 {
+                    double pct = total > 0f ? (used / total) * 100d : 0d;
+
                     // Convert to GB if total is large enough.
                     if (totalMB >= 1000f)
                     {
                         float usedGB = usedMB / 1024f;
                         float totalGB = totalMB / 1024f;
-                        Text = string.Format("{0:0.0} GB / {1:0.0} GB", usedGB, totalGB);
-                        double roundedTotal = Math.Round(totalGB);
-                        string totalStr = Math.Abs(totalGB - roundedTotal) < 0.15d
-                            ? string.Format("{0:0}", roundedTotal)
-                            : string.Format("{0:0.0}", totalGB);
-                        SetModernDisplay(string.Format("{0:0.0} / {1} GB", usedGB, totalStr), true, total > 0f ? (used / total) * 100f : 0f);
+                        int usedTenth = (int)Math.Round(usedGB * 10f);
+                        int totalTenth = (int)Math.Round(totalGB * 10f);
+
+                        if (!_hasFormattedVram || usedTenth != _lastFormattedUsed || totalTenth != _lastFormattedTotal)
+                        {
+                            _hasFormattedVram = true;
+                            _lastFormattedUsed = usedTenth;
+                            _lastFormattedTotal = totalTenth;
+                            Text = string.Format("{0:0.0} GB / {1:0.0} GB", usedGB, totalGB);
+                            double roundedTotal = Math.Round(totalGB);
+                            string totalStr = Math.Abs(totalGB - roundedTotal) < 0.15d
+                                ? string.Format("{0:0}", roundedTotal)
+                                : string.Format("{0:0.0}", totalGB);
+                            _cachedVramModern = string.Format("{0:0.0} / {1} GB", usedGB, totalStr);
+                        }
+
+                        SetModernDisplay(_cachedVramModern, true, pct);
                     }
                     else
                     {
-                        Text = string.Format("{0:0} MB / {1:0} MB", usedMB, totalMB);
-                        SetModernDisplay(string.Format("{0:0} / {1:0} MB", usedMB, totalMB), true, total > 0f ? (used / total) * 100f : 0f);
+                        int usedInt = (int)Math.Round(usedMB);
+                        int totalInt = (int)Math.Round(totalMB);
+                        if (!_hasFormattedVram || usedInt != _lastFormattedUsed || totalInt != _lastFormattedTotal)
+                        {
+                            _hasFormattedVram = true;
+                            _lastFormattedUsed = usedInt;
+                            _lastFormattedTotal = totalInt;
+                            Text = string.Format("{0:0} MB / {1:0} MB", usedMB, totalMB);
+                            _cachedVramModern = string.Format("{0:0} / {1:0} MB", usedMB, totalMB);
+                        }
+
+                        SetModernDisplay(_cachedVramModern, true, pct);
                     }
                     
                     // Keep updating percentage values for alerts and charts
-                    nValue = total > 0f ? (used / total) * 100f : 0f;
+                    nValue = pct;
                     Value = usedMB;
                 }
                 else
@@ -743,6 +925,7 @@ namespace SidebarDiagnostics.Monitoring
             }
             else
             {
+                _hasLastVram = false;
                 Text = "No Value";
             }
         }
@@ -752,6 +935,14 @@ namespace SidebarDiagnostics.Monitoring
         private ISensor _memoryTotalSensor { get; set; }
 
         private bool _showAsData { get; set; }
+
+        private bool _hasLastVram;
+        private float _lastUsedRaw;
+        private float _lastTotalRaw;
+        private bool _hasFormattedVram;
+        private int _lastFormattedUsed;
+        private int _lastFormattedTotal;
+        private string _cachedVramModern;
 
         private bool _disposed { get; set; } = false;
     }

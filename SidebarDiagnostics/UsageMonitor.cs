@@ -179,6 +179,8 @@ namespace SidebarDiagnostics.Monitoring
 
         public bool ShowSignInButton => _showSignInButton;
 
+        public string SignInTooltip => Framework.Resources.UsageSignInTooltip;
+
         private bool _showProviderIcon = true;
 
         private string _providerId => _provider != null ? _provider.Id : ID;
@@ -288,8 +290,8 @@ namespace SidebarDiagnostics.Monitoring
             get
             {
                 if (!_showSignInButton || _provider == null) return Visibility.Collapsed;
-                bool isSigningIn = UsageRegistry.IsSigningIn(_provider.Id);
-                var snapshot = UsageRegistry.GetSnapshot(_provider.Id);
+                bool isSigningIn = _hasSnapshotState ? _lastIsSigningIn : UsageRegistry.IsSigningIn(_provider.Id);
+                UsageSnapshot snapshot = _hasSnapshotState && _lastSnapshot != null ? _lastSnapshot : UsageRegistry.GetSnapshot(_provider.Id);
                 bool isExpired = snapshot.Status == UsageStatus.AuthExpired || snapshot.Status == UsageStatus.NotLoggedIn;
                 return (isSigningIn || isExpired) ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -336,6 +338,7 @@ namespace SidebarDiagnostics.Monitoring
             UsageRegistry.EnsureSeeded(provider);
 
             Metrics = new iMetric[0];
+            ApplySnapshot(UsageRegistry.GetSnapshot(provider.Id), UsageRegistry.IsSigningIn(provider.Id));
         }
 
         public static iMonitor[] GetInstances(HardwareConfig[] hardwareConfig, MetricConfig[] metrics, ConfigParam[] parameters)
@@ -390,28 +393,119 @@ namespace SidebarDiagnostics.Monitoring
             Dispose(false);
         }
 
+        public static bool IsSnapshotVisible(UsageSnapshot snapshot, bool isSigningIn)
+        {
+            if (isSigningIn)
+            {
+                return true;
+            }
+
+            if (snapshot == null)
+            {
+                return false;
+            }
+
+            if (snapshot.Windows != null && snapshot.Windows.Count > 0)
+            {
+                return true;
+            }
+
+            if (!snapshot.HasAttempt)
+            {
+                return false;
+            }
+
+            return snapshot.Status != UsageStatus.NotInstalled
+                && snapshot.Status != UsageStatus.NotLoggedIn;
+        }
+
+        protected override bool ComputeHasVisibleContent()
+        {
+            if (_hasSnapshotState && !IsSnapshotVisible(_lastSnapshot, _lastIsSigningIn))
+            {
+                return false;
+            }
+
+            return base.ComputeHasVisibleContent();
+        }
+
         public override void Update()
         {
             if (_provider == null)
             {
+                RefreshHasVisibleContent();
                 return;
             }
 
             UsageRegistry.PollIfDue(_provider);
 
-            UsageSnapshot _snapshot = UsageRegistry.GetSnapshot(_provider.Id);
+            ApplySnapshot(UsageRegistry.GetSnapshot(_provider.Id), UsageRegistry.IsSigningIn(_provider.Id));
+        }
+
+        public void ApplySnapshot(UsageSnapshot snapshot, bool isSigningIn = false)
+        {
+            UsageSnapshot _snapshot = snapshot ?? UsageSnapshot.Empty;
+            bool sameSnapshot = _hasSnapshotState
+                && ReferenceEquals(_snapshot, _lastSnapshot)
+                && isSigningIn == _lastIsSigningIn;
+
+            if (sameSnapshot)
+            {
+                if (string.Equals(_currentSignature, "hidden", StringComparison.Ordinal) ||
+                    string.Equals(_currentSignature, "status", StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                if (DateTimeOffset.UtcNow < _nextCountdownRefreshUtc)
+                {
+                    RefreshHeadlineAlertColorIfChanged();
+                    return;
+                }
+
+                RefreshUsageRows(_snapshot, isSigningIn);
+                return;
+            }
+
+            _hasSnapshotState = true;
+            _lastSnapshot = _snapshot;
+            _lastIsSigningIn = isSigningIn;
+
+            if (!IsSnapshotVisible(_snapshot, isSigningIn))
+            {
+                if (!string.Equals(_currentSignature, "hidden", StringComparison.Ordinal))
+                {
+                    iMetric[] _old = Metrics;
+                    _currentRows = Array.Empty<UsageMetric>();
+                    _currentWindows = new List<UsageWindow>();
+                    _currentSignature = "hidden";
+                    Metrics = Array.Empty<iMetric>();
+                    DisposeLater(_old);
+                }
+
+                AccountText = null;
+                PlanName = _snapshot.Plan;
+                ProviderOpacity = 1.0d;
+                HeadlinePercentText = null;
+                HeadlineIsAlert = false;
+                _nextCountdownRefreshUtc = DateTimeOffset.MaxValue;
+                NotifySignInButtonVisibilityIfChanged();
+                RefreshHasVisibleContent();
+                return;
+            }
 
             AccountText = (_hardwareConfig != null && _hardwareConfig.ShowAccount && !string.IsNullOrEmpty(_snapshot.Account))
                 ? _snapshot.Account
                 : null;
 
+            string prevPlan = _planName;
             PlanName = _snapshot.Plan;
             ProviderOpacity = _snapshot.IsStale ? 0.5d : 1.0d;
 
-            if (_snapshot.Plan != null)
+            if (_snapshot.Plan != null && !string.Equals(prevPlan, _snapshot.Plan, StringComparison.Ordinal))
             {
                 string newName = _originalName + " - " + _snapshot.Plan;
-                if (Name != newName) Name = newName;
+                if (!string.Equals(Name, newName, StringComparison.Ordinal)) Name = newName;
             }
 
             var _rawWindows = _snapshot.Windows.AsEnumerable();
@@ -473,12 +567,16 @@ namespace SidebarDiagnostics.Monitoring
                 // thread once it is idle instead of from this polling thread
                 DisposeLater(_old);
             }
+            else
+            {
+                _currentWindows = _windows;
+            }
 
-            NotifyPropertyChanged("SignInButtonVisibility");
+            NotifySignInButtonVisibilityIfChanged();
 
             if (_statusRow)
             {
-                if (UsageRegistry.IsSigningIn(_provider.Id))
+                if (isSigningIn)
                 {
                     _currentRows[0].SetNote(Resources.UsageWaitingForSignIn);
                 }
@@ -489,18 +587,29 @@ namespace SidebarDiagnostics.Monitoring
 
                 HeadlinePercentText = null;
                 HeadlineIsAlert = false;
+                _nextCountdownRefreshUtc = DateTimeOffset.MaxValue;
+                RefreshHasVisibleContent();
                 return;
             }
 
+            RefreshUsageRows(_snapshot, isSigningIn);
+        }
+
+        private void RefreshUsageRows(UsageSnapshot _snapshot, bool isSigningIn)
+        {
+            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset nextRefresh = DateTimeOffset.MaxValue;
+            double rowOpacity = _snapshot.IsStale ? 0.5 : 1.0;
+
             for (int i = 0; i < _currentRows.Length; i++)
             {
-                UsageWindow _window = _windows[i];
-                
-                _currentRows[i].RowOpacity = _snapshot.IsStale ? 0.5 : 1.0;
+                UsageWindow _window = _currentWindows[i];
+
+                _currentRows[i].RowOpacity = rowOpacity;
 
                 if (_window.UsedPercent.HasValue)
                 {
-                    if (_window.ResetsAt.HasValue && _window.ResetsAt.Value <= DateTimeOffset.Now)
+                    if (_window.ResetsAt.HasValue && _window.ResetsAt.Value <= now)
                     {
                         _currentRows[i].SetNote("resets now - refreshing");
                     }
@@ -510,15 +619,27 @@ namespace SidebarDiagnostics.Monitoring
                         string _shortReset = FormatShortReset(_window.ResetsAt);
                         string _staleNote = null;
 
+                        if (_window.ResetsAt.HasValue)
+                        {
+                            TimeSpan left = _window.ResetsAt.Value - now;
+                            DateTimeOffset candidate = left.TotalHours < 1d
+                                ? now.UtcDateTime.AddSeconds(1)
+                                : now.UtcDateTime.AddSeconds(Math.Max(1, left.Seconds > 0 ? left.Seconds : 60));
+                            if (candidate < nextRefresh) nextRefresh = candidate;
+                        }
+
                         if (_snapshot.IsStale)
                         {
+                            DateTimeOffset staleCandidate = now.UtcDateTime.AddSeconds(30);
+                            if (staleCandidate < nextRefresh) nextRefresh = staleCandidate;
+
                             string ageText = FormatAge(_snapshot.LastGoodAt);
-                            if (UsageRegistry.IsSigningIn(_provider.Id))
+                            if (isSigningIn)
                             {
                                 _suffix = Resources.UsageWaitingForSignIn;
                                 _staleNote = Resources.UsageWaitingForSignIn;
                             }
-                            else if (_snapshot.Status == UsageStatus.AuthExpired && _provider.Id == "AIUsage_Claude")
+                            else if (_snapshot.Status == UsageStatus.AuthExpired && string.Equals(_providerId, "AIUsage_Claude", StringComparison.Ordinal))
                             {
                                 _suffix = string.Format(Resources.UsageClaudeExpiredStaleNote, ageText);
                                 _staleNote = _suffix;
@@ -540,10 +661,34 @@ namespace SidebarDiagnostics.Monitoring
                 }
             }
 
+            _nextCountdownRefreshUtc = nextRefresh;
+
             UsageMetric _first = _currentRows.Length > 0 ? _currentRows[0] : null;
             HeadlinePercentText = (_first != null && _first.HasUsageValue) ? _first.Text : null;
             HeadlineIsAlert = _first != null && _first.IsAlert;
-            NotifyPropertyChanged("HeadlineAlertColor");
+            RefreshHeadlineAlertColorIfChanged();
+            RefreshHasVisibleContent();
+        }
+
+        private void NotifySignInButtonVisibilityIfChanged()
+        {
+            Visibility current = SignInButtonVisibility;
+            if (!_hasSignInVisCache || _lastSignInButtonVisibility != current)
+            {
+                _hasSignInVisCache = true;
+                _lastSignInButtonVisibility = current;
+                NotifyPropertyChanged("SignInButtonVisibility");
+            }
+        }
+
+        private void RefreshHeadlineAlertColorIfChanged()
+        {
+            string current = HeadlineAlertColor;
+            if (!string.Equals(_lastHeadlineAlertColor, current, StringComparison.Ordinal))
+            {
+                _lastHeadlineAlertColor = current;
+                NotifyPropertyChanged("HeadlineAlertColor");
+            }
         }
 
         private static void DisposeLater(iMetric[] metrics)
@@ -575,7 +720,7 @@ namespace SidebarDiagnostics.Monitoring
 
         private bool IsKindEnabled(UsageKind kind)
         {
-            return _metricConfig.IsEnabled(KindToKey(kind));
+            return _metricConfig == null || _metricConfig.IsEnabled(KindToKey(kind));
         }
 
         private static MetricKey KindToKey(UsageKind kind)
@@ -767,5 +912,19 @@ namespace SidebarDiagnostics.Monitoring
         private UsageMetric[] _currentRows = new UsageMetric[0];
 
         private List<UsageWindow> _currentWindows = new List<UsageWindow>();
+
+        private bool _hasSnapshotState;
+
+        private UsageSnapshot _lastSnapshot;
+
+        private bool _lastIsSigningIn;
+
+        private DateTimeOffset _nextCountdownRefreshUtc = DateTimeOffset.MinValue;
+
+        private bool _hasSignInVisCache;
+
+        private Visibility _lastSignInButtonVisibility;
+
+        private string _lastHeadlineAlertColor;
     }
 }

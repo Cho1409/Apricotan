@@ -48,16 +48,47 @@
                     <Setter Property="CornerRadius" Value="9" />
                     <Setter Property="Padding" Value="11,6,9,6" />
                 </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=SidebarTheme, Mode=OneWay}" Value="Modern" />
+                        <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentBarStyle, Mode=OneWay}" Value="Right" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Padding" Value="9,6,11,6" />
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=SidebarTheme, Mode=OneWay}" Value="Modern" />
+                        <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentBarStyle, Mode=OneWay}" Value="Outline" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="BorderThickness" Value="1.5" />
+                    <Setter Property="Padding" Value="9,6,9,6" />
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=SidebarTheme, Mode=OneWay}" Value="Modern" />
+                        <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentBarStyle, Mode=OneWay}" Value="Off" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Padding" Value="9,6,9,6" />
+                </MultiDataTrigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="GraphModernAccentRail" TargetType="{x:Type Border}">
+            <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="Visibility" Value="Collapsed" />
             <Style.Triggers>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
                         <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=SidebarTheme, Mode=OneWay}" Value="Modern" />
-                        <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=ShowAccentBars, Mode=OneWay}" Value="True" />
+                        <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentBarStyle, Mode=OneWay}" Value="Left" />
                     </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=SidebarTheme, Mode=OneWay}" Value="Modern" />
+                        <Condition Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentBarStyle, Mode=OneWay}" Value="Right" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="HorizontalAlignment" Value="Right" />
                     <Setter Property="Visibility" Value="Visible" />
                 </MultiDataTrigger>
             </Style.Triggers>
@@ -105,7 +136,7 @@
                     </Grid>
                 </Expander>
             </Border>
-            <Border Width="3" HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="0,9,0,9" CornerRadius="2"
+            <Border Width="3" VerticalAlignment="Stretch" Margin="0,9,0,9" CornerRadius="2"
                     Background="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentColor, Mode=OneWay}"
                     Style="{StaticResource GraphModernAccentRail}" />
         </Grid>
@@ -114,7 +145,7 @@
             <Border Style="{StaticResource GraphModernCard}">
                 <oxy:PlotView Model="{Binding Path=PlotModel, Mode=OneWay}" Background="Transparent" Margin="20,10,40,10" />
             </Border>
-            <Border Width="3" HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="0,9,0,9" CornerRadius="2"
+            <Border Width="3" VerticalAlignment="Stretch" Margin="0,9,0,9" CornerRadius="2"
                     Background="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentColor, Mode=OneWay}"
                     Style="{StaticResource GraphModernAccentRail}" />
         </Grid>

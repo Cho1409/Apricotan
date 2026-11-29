@@ -19,6 +19,7 @@ namespace SidebarDiagnostics
         public ReportPreviewWindow(string report, string title, bool canSend, string defaultFileName = "sidemon-report.txt")
         {
             InitializeComponent();
+            AppThemeManager.ApplyToWindow(this, applyLocalPalette: true);
             _report = report ?? string.Empty;
             _defaultFileName = string.IsNullOrWhiteSpace(defaultFileName) ? "sidemon-report.txt" : defaultFileName;
             ReportTextBox.Text = _report;
