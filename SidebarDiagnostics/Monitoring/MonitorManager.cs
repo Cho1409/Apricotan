@@ -24,6 +24,11 @@ namespace SidebarDiagnostics.Monitoring
 {
     public class MonitorManager : INotifyPropertyChanged, IDisposable
     {
+        public MonitorManager(MonitorPanel[] panels)
+        {
+            MonitorPanels = panels ?? Array.Empty<MonitorPanel>();
+        }
+
         public MonitorManager(MonitorConfig[] config)
         {
             try
@@ -635,6 +640,7 @@ namespace SidebarDiagnostics.Monitoring
         private MonitorPanel OHMPanel(MonitorType type, string pathData, HardwareConfig[] hardwareConfig, MetricConfig[] metrics, ConfigParam[] parameters, params HardwareType[] hardwareTypes)
         {
             return new MonitorPanel(
+                type,
                 type.GetDescription(),
                 pathData,
                 OHMMonitor.GetInstances(hardwareConfig, metrics, parameters, type, _board, GetHardware(hardwareTypes).ToArray())
@@ -644,6 +650,7 @@ namespace SidebarDiagnostics.Monitoring
         private MonitorPanel DrivePanel(MonitorType type, HardwareConfig[] hardwareConfig, MetricConfig[] metrics, ConfigParam[] parameters)
         {
             return new MonitorPanel(
+                type,
                 type.GetDescription(),
                 "M22 12H2 M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z M6 16h.01 M10 16h.01",
                 DriveMonitor.GetInstances(hardwareConfig, metrics, parameters)
@@ -653,6 +660,7 @@ namespace SidebarDiagnostics.Monitoring
         private MonitorPanel NetworkPanel(MonitorType type, HardwareConfig[] hardwareConfig, MetricConfig[] metrics, ConfigParam[] parameters)
         {
             return new MonitorPanel(
+                type,
                 type.GetDescription(),
                 "M9 2h6v6H9Z M3 16h6v6H3Z M15 16h6v6h-6Z M6 16v-3h12v3 M12 8v5",
                 NetworkMonitor.GetInstances(hardwareConfig, metrics, parameters)
@@ -670,6 +678,7 @@ namespace SidebarDiagnostics.Monitoring
             }
 
             return new MonitorPanel(
+                type,
                 type.GetDescription(),
                 "M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M5.6 18.4l2.1-2.1 M16.3 7.7l2.1-2.1 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
                 _monitors
@@ -687,6 +696,7 @@ namespace SidebarDiagnostics.Monitoring
             }
 
             return new MonitorPanel(
+                type,
                 type.GetDescription(),
                 FanMonitor.IconPathData,
                 _monitors
@@ -704,6 +714,7 @@ namespace SidebarDiagnostics.Monitoring
             }
 
             return new MonitorPanel(
+                type,
                 type.GetDescription(),
                 DeviceMonitor.IconPathData,
                 _monitors
@@ -831,12 +842,129 @@ namespace SidebarDiagnostics.Monitoring
     public class MonitorPanel : INotifyPropertyChanged, IDisposable
     {
         public MonitorPanel(string title, string iconData, params iMonitor[] monitors)
+            : this(MonitorType.CPU, title, iconData, monitors)
         {
-            IconPath = Geometry.Parse(iconData);
-            Title = title;
-
-            Monitors = monitors;
         }
+
+        public MonitorPanel(MonitorType panelType, string title, string iconData, params iMonitor[] monitors)
+            : this(panelType, title, iconData, null, monitors)
+        {
+        }
+
+        public MonitorPanel(MonitorType panelType, string title, string iconData, string headlineOverride, params iMonitor[] monitors)
+        {
+            PanelType = panelType;
+            IconPath = Geometry.Parse(iconData);
+            ModernIconGeometry = ParseModernIcon(panelType);
+            Title = title;
+            Monitors = monitors ?? Array.Empty<iMonitor>();
+
+            if (Monitors.Length > 1)
+            {
+                // When multiple CPUs/GPUs exist, keep temperature visible in each hardware's rows
+                foreach (iMonitor m in Monitors)
+                {
+                    if (m is BaseMonitor bm)
+                    {
+                        bm.IncludeHeadlineInModernMetrics();
+                    }
+                }
+            }
+
+            if (headlineOverride != null)
+            {
+                StaticHeadlineText = headlineOverride;
+            }
+            else
+            {
+                ResolveHeadline();
+            }
+        }
+
+        private void ResolveHeadline()
+        {
+            switch (PanelType)
+            {
+                case MonitorType.CPU:
+                case MonitorType.GPU:
+                    if (Monitors.Length == 1)
+                    {
+                        HeadlineMetric = Monitors[0]?.HeadlineMetric;
+                    }
+                    break;
+
+                case MonitorType.RAM:
+                    StaticHeadlineText = ModernSystemInfo.GetMemoryHeadline();
+                    break;
+
+                case MonitorType.Fans:
+                    StaticHeadlineText = Monitors.FirstOrDefault()?.Name;
+                    break;
+
+                case MonitorType.Network:
+                    StaticHeadlineText = Monitors.OfType<NetworkMonitor>().Select(n => n.LinkSpeedText).FirstOrDefault(s => !string.IsNullOrEmpty(s));
+                    break;
+
+                case MonitorType.AIUsage:
+                    StaticHeadlineText = Resources.UsageModernHeadline;
+                    break;
+            }
+        }
+
+        public static string GetModernIconPathData(MonitorType type)
+        {
+            switch (type)
+            {
+                case MonitorType.AIUsage:
+                    return "M8 0l1.8 5.2L15 7l-5.2 1.8L8 14l-1.8-5.2L1 7l5.2-1.8z";
+                case MonitorType.CPU:
+                    return "M5 1h1v2h1V1h2v2h1V1h1v2h2v2h2v1h-2v1h2v2h-2v1h2v1h-2v2h-2v2h-1v-2h-1v2H7v-2H6v2H5v-2H3v-2H1v-1h2V9H1V7h2V6H1V5h2V3h2zm0 4v6h6V5z";
+                case MonitorType.GPU:
+                    return "M1 4h14v8H9v1H6v-1H1zm2 2v4h5V6zm7 0v1h3V6zm0 2v1h3V8z";
+                case MonitorType.RAM:
+                    return "M1 5h14v6h-1v2h-2v-2h-1v2H9v-2H7v2H5v-2H4v2H2v-2H1zm2 2v2h2V7zm4 0v2h2V7zm4 0v2h2V7z";
+                case MonitorType.Fans:
+                    return "M8 6.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM8 1c3 0 3 3.5 1 5.2.6.5 1 .9 1.2 1.5C11.8 5 15 5 15 8s-3.5 3-5.2 1c-.5.6-.9 1-1.5 1.2C11 11.8 11 15 8 15s-3-3.5-1-5.2c-.6-.5-1-.9-1.2-1.5C4.2 11 1 11 1 8s3.5-3 5.2-1c.5-.6.9-1 1.5-1.2C5 4.2 5 1 8 1z";
+                case MonitorType.HD:
+                    return "M2 3h12v10H2zm2 6v2h3V9zm7 0a1 1 0 100 2 1 1 0 000-2z";
+                case MonitorType.Network:
+                    return "M7 1h2v4h4v3h-2v2h3v5H9v-5h1V8H6v2h1v5H2v-5h3V8H3V5h4z";
+                case MonitorType.Devices:
+                    return "M1 5h12v2h1v2h-1v2H1zm2 2v2h6V7z";
+                case MonitorType.Motherboard:
+                    return "M2 2h12v12H2zm2 2v8h8V4zm2 2h4v4H6z";
+                case MonitorType.Battery:
+                    return "M1 5h12v2h1v2h-1v2H1zm2 2v2h6V7z";
+                default:
+                    return "M8 2a6 6 0 100 12A6 6 0 008 2z";
+            }
+        }
+
+        private static Geometry ParseModernIcon(MonitorType type)
+        {
+            try
+            {
+                Geometry g = Geometry.Parse(GetModernIconPathData(type));
+                g.Freeze();
+                return g;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public MonitorType PanelType { get; }
+
+        public Geometry ModernIconGeometry { get; }
+
+        public iMetric HeadlineMetric { get; private set; }
+
+        public string StaticHeadlineText { get; private set; }
+
+        public bool HasHeadlineMetric => HeadlineMetric != null;
+
+        public bool HasStaticHeadline => HeadlineMetric == null && !string.IsNullOrEmpty(StaticHeadlineText);
 
 
 

@@ -64,14 +64,51 @@ namespace SidebarDiagnostics.Monitoring
             }
         }
 
-        // used percentage (0..100); the reset countdown goes on its own line
-        public void SetUsage(double percent, string resetText)
+        private string _shortResetText;
+
+        public string ShortResetText
         {
-            if (_hasValue && _lastPercent == percent && string.Equals(_lastSuffix, resetText, StringComparison.Ordinal))
+            get { return _shortResetText; }
+            private set
+            {
+                if (string.Equals(_shortResetText, value, StringComparison.Ordinal)) return;
+                _shortResetText = value;
+                NotifyPropertyChanged("ShortResetText");
+            }
+        }
+
+        private string _staleNoteText;
+
+        public string StaleNoteText
+        {
+            get { return _staleNoteText; }
+            private set
+            {
+                if (string.Equals(_staleNoteText, value, StringComparison.Ordinal)) return;
+                _staleNoteText = value;
+                NotifyPropertyChanged("StaleNoteText");
+                NotifyPropertyChanged("HasStaleNote");
+            }
+        }
+
+        public bool HasStaleNote => !string.IsNullOrEmpty(_staleNoteText);
+
+        public bool HasUsageValue => _hasValue;
+
+        public override bool HasBar => _hasValue;
+
+        // used percentage (0..100); the reset countdown goes on its own line
+        public void SetUsage(double percent, string resetText, string shortResetText = null, string staleNoteText = null)
+        {
+            if (_hasValue && _lastPercent == percent &&
+                string.Equals(_lastSuffix, resetText, StringComparison.Ordinal) &&
+                string.Equals(_shortResetText, shortResetText, StringComparison.Ordinal) &&
+                string.Equals(_staleNoteText, staleNoteText, StringComparison.Ordinal))
             {
                 return;
             }
 
+            bool prevHasValue = _hasValue;
             _hasValue = true;
             _lastPercent = percent;
             _lastSuffix = resetText;
@@ -82,6 +119,14 @@ namespace SidebarDiagnostics.Monitoring
             Text = string.Format("{0:#,##0.##}%", percent.Round(_round));
 
             ResetText = string.IsNullOrEmpty(resetText) ? null : resetText;
+            ShortResetText = string.IsNullOrEmpty(shortResetText) ? null : shortResetText;
+            StaleNoteText = string.IsNullOrEmpty(staleNoteText) ? null : staleNoteText;
+
+            if (!prevHasValue)
+            {
+                NotifyPropertyChanged("HasUsageValue");
+                NotifyPropertyChanged("HasBar");
+            }
         }
 
         // textual state ("Loading...", "N/A", "Not logged in"): no bar, no alert
@@ -92,6 +137,7 @@ namespace SidebarDiagnostics.Monitoring
                 return;
             }
 
+            bool prevHasValue = _hasValue;
             _hasValue = false;
             _lastNote = text;
 
@@ -100,6 +146,14 @@ namespace SidebarDiagnostics.Monitoring
             Text = text;
 
             ResetText = null;
+            ShortResetText = null;
+            StaleNoteText = null;
+
+            if (prevHasValue)
+            {
+                NotifyPropertyChanged("HasUsageValue");
+                NotifyPropertyChanged("HasBar");
+            }
         }
 
         private bool _hasValue;
@@ -127,9 +181,81 @@ namespace SidebarDiagnostics.Monitoring
 
         private bool _showProviderIcon = true;
 
-        public System.Windows.Media.Geometry IconGeometry => _showProviderIcon ? ProviderIcons.GetGeometry(_provider.Id) : null;
+        private string _providerId => _provider != null ? _provider.Id : ID;
 
-        public System.Windows.Media.Brush IconBrush => ProviderIcons.GetBrush(_provider.Id);
+        public string ProviderName => _originalName;
+
+        private string _planName;
+
+        public string PlanName
+        {
+            get { return _planName; }
+            private set
+            {
+                if (string.Equals(_planName, value, StringComparison.Ordinal)) return;
+                _planName = value;
+                NotifyPropertyChanged("PlanName");
+                NotifyPropertyChanged("HasPlanName");
+            }
+        }
+
+        public bool HasPlanName => !string.IsNullOrEmpty(_planName);
+
+        private string _headlinePercentText;
+
+        public string HeadlinePercentText
+        {
+            get { return _headlinePercentText; }
+            private set
+            {
+                if (string.Equals(_headlinePercentText, value, StringComparison.Ordinal)) return;
+                _headlinePercentText = value;
+                NotifyPropertyChanged("HeadlinePercentText");
+            }
+        }
+
+        private bool _headlineIsAlert;
+
+        public bool HeadlineIsAlert
+        {
+            get { return _headlineIsAlert; }
+            private set
+            {
+                if (_headlineIsAlert == value) return;
+                _headlineIsAlert = value;
+                NotifyPropertyChanged("HeadlineIsAlert");
+            }
+        }
+
+        public string HeadlineAlertColor
+        {
+            get
+            {
+                UsageMetric first = _currentRows != null && _currentRows.Length > 0 ? _currentRows[0] : null;
+                return first != null ? first.AlertColor : Framework.Settings.Instance.AlertFontColor;
+            }
+        }
+
+        private double _providerOpacity = 1.0d;
+
+        public double ProviderOpacity
+        {
+            get { return _providerOpacity; }
+            private set
+            {
+                if (Math.Abs(_providerOpacity - value) < 0.001d) return;
+                _providerOpacity = value;
+                NotifyPropertyChanged("ProviderOpacity");
+            }
+        }
+
+        public System.Windows.Media.Geometry IconGeometry => _showProviderIcon ? ProviderIcons.GetGeometry(_providerId) : null;
+
+        public System.Windows.Media.Brush IconBrush => ProviderIcons.GetBrush(_providerId);
+
+        public System.Windows.Media.Brush BadgeBackground => ProviderIcons.GetBadgeBackground(_providerId);
+
+        public System.Windows.Media.Brush BadgeForeground => ProviderIcons.GetBadgeForeground(_providerId);
 
         public Visibility IconVisibility => IconGeometry != null ? Visibility.Visible : Visibility.Collapsed;
 
@@ -161,7 +287,7 @@ namespace SidebarDiagnostics.Monitoring
         {
             get
             {
-                if (!_showSignInButton) return Visibility.Collapsed;
+                if (!_showSignInButton || _provider == null) return Visibility.Collapsed;
                 bool isSigningIn = UsageRegistry.IsSigningIn(_provider.Id);
                 var snapshot = UsageRegistry.GetSnapshot(_provider.Id);
                 bool isExpired = snapshot.Status == UsageStatus.AuthExpired || snapshot.Status == UsageStatus.NotLoggedIn;
@@ -173,8 +299,26 @@ namespace SidebarDiagnostics.Monitoring
 
         public void LaunchSignIn()
         {
+            if (_provider == null) return;
             UsageRegistry.LaunchLogin(_provider.Id);
             Update();
+        }
+
+        public UsageMonitor(string providerId, string providerName, string plan, UsageMetric[] rows, bool isStale = false)
+            : base(providerId, string.IsNullOrEmpty(plan) ? providerName : providerName + " - " + plan, true)
+        {
+            _originalName = providerName;
+            _planName = plan;
+            _showSignInButton = false;
+            _currentRows = rows ?? Array.Empty<UsageMetric>();
+            Metrics = _currentRows.Cast<iMetric>().ToArray();
+            ProviderOpacity = isStale ? 0.5d : 1.0d;
+            if (_currentRows.Length > 0 && _currentRows[0].HasUsageValue)
+            {
+                HeadlinePercentText = _currentRows[0].Text;
+                HeadlineIsAlert = _currentRows[0].IsAlert;
+            }
+            SignInCommand = new SidebarDiagnostics.Commands.ActionCommand(() => { });
         }
 
         public UsageMonitor(IUsageProvider provider, HardwareConfig config, string name, bool? showExtra, MetricConfig[] metrics, bool showName, bool roundAll, double alertValue, bool showSignInButton = true) : base(provider.Id, name, showName)
@@ -248,6 +392,11 @@ namespace SidebarDiagnostics.Monitoring
 
         public override void Update()
         {
+            if (_provider == null)
+            {
+                return;
+            }
+
             UsageRegistry.PollIfDue(_provider);
 
             UsageSnapshot _snapshot = UsageRegistry.GetSnapshot(_provider.Id);
@@ -255,6 +404,9 @@ namespace SidebarDiagnostics.Monitoring
             AccountText = (_hardwareConfig != null && _hardwareConfig.ShowAccount && !string.IsNullOrEmpty(_snapshot.Account))
                 ? _snapshot.Account
                 : null;
+
+            PlanName = _snapshot.Plan;
+            ProviderOpacity = _snapshot.IsStale ? 0.5d : 1.0d;
 
             if (_snapshot.Plan != null)
             {
@@ -335,6 +487,8 @@ namespace SidebarDiagnostics.Monitoring
                     _currentRows[0].SetNote(_snapshot.HasAttempt ? UsageRegistry.StatusToText(_snapshot.Status) : Resources.UsageLoading);
                 }
 
+                HeadlinePercentText = null;
+                HeadlineIsAlert = false;
                 return;
             }
 
@@ -353,6 +507,8 @@ namespace SidebarDiagnostics.Monitoring
                     else
                     {
                         string _suffix = FormatReset(_window.ResetsAt);
+                        string _shortReset = FormatShortReset(_window.ResetsAt);
+                        string _staleNote = null;
 
                         if (_snapshot.IsStale)
                         {
@@ -360,19 +516,22 @@ namespace SidebarDiagnostics.Monitoring
                             if (UsageRegistry.IsSigningIn(_provider.Id))
                             {
                                 _suffix = Resources.UsageWaitingForSignIn;
+                                _staleNote = Resources.UsageWaitingForSignIn;
                             }
                             else if (_snapshot.Status == UsageStatus.AuthExpired && _provider.Id == "AIUsage_Claude")
                             {
                                 _suffix = string.Format(Resources.UsageClaudeExpiredStaleNote, ageText);
+                                _staleNote = _suffix;
                             }
                             else
                             {
                                 string staleText = string.Format(Resources.SettingsUsageStaleNote, ageText);
                                 _suffix = string.IsNullOrEmpty(_suffix) ? staleText : string.Format("{0} ({1})", _suffix, staleText);
+                                _staleNote = staleText;
                             }
                         }
 
-                        _currentRows[i].SetUsage(_window.UsedPercent.Value, _suffix);
+                        _currentRows[i].SetUsage(_window.UsedPercent.Value, _suffix, _shortReset, i == _currentRows.Length - 1 ? _staleNote : null);
                     }
                 }
                 else
@@ -380,6 +539,11 @@ namespace SidebarDiagnostics.Monitoring
                     _currentRows[i].SetNote(string.IsNullOrEmpty(_window.Note) ? Resources.UsageNA : _window.Note);
                 }
             }
+
+            UsageMetric _first = _currentRows.Length > 0 ? _currentRows[0] : null;
+            HeadlinePercentText = (_first != null && _first.HasUsageValue) ? _first.Text : null;
+            HeadlineIsAlert = _first != null && _first.IsAlert;
+            NotifyPropertyChanged("HeadlineAlertColor");
         }
 
         private static void DisposeLater(iMetric[] metrics)
@@ -561,6 +725,33 @@ namespace SidebarDiagnostics.Monitoring
             }
 
             return string.Format(Resources.UsageResetsIn, _text);
+        }
+
+        // Compact reset countdown for Modern AI usage rows: "4d 7h", "2h 13m", "12m 5s"
+        public static string FormatShortReset(DateTimeOffset? resetsAt)
+        {
+            if (!resetsAt.HasValue)
+            {
+                return null;
+            }
+
+            TimeSpan _left = resetsAt.Value - DateTimeOffset.Now;
+            if (_left <= TimeSpan.Zero)
+            {
+                return null;
+            }
+
+            if (_left.TotalDays >= 1d)
+            {
+                return string.Format("{0}d {1}h", (int)_left.TotalDays, _left.Hours);
+            }
+
+            if (_left.TotalHours >= 1d)
+            {
+                return string.Format("{0}h {1}m", (int)_left.TotalHours, _left.Minutes);
+            }
+
+            return string.Format("{0}m {1}s", _left.Minutes, _left.Seconds);
         }
 
         private readonly IUsageProvider _provider;

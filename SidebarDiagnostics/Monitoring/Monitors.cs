@@ -27,7 +27,13 @@ namespace SidebarDiagnostics.Monitoring
 
         bool ShowName { get; }
 
+        string ModernSubtitle { get; }
+
         iMetric[] Metrics { get; }
+
+        iMetric[] ModernMetrics { get; }
+
+        iMetric HeadlineMetric { get; }
 
         void Update();
     }
@@ -39,6 +45,15 @@ namespace SidebarDiagnostics.Monitoring
             ID = id;
             Name = name;
             ShowName = showName;
+        }
+
+        public BaseMonitor(string id, string name, bool showName, iMetric[] metrics, string modernSubtitle = null, iMetric headlineMetric = null, iMetric[] modernMetrics = null)
+            : this(id, name, showName)
+        {
+            Metrics = metrics ?? Array.Empty<iMetric>();
+            _modernSubtitle = modernSubtitle;
+            _headlineMetric = headlineMetric;
+            _modernMetrics = modernMetrics;
         }
 
 
@@ -127,6 +142,20 @@ namespace SidebarDiagnostics.Monitoring
                 _name = value;
 
                 NotifyPropertyChanged("Name");
+                NotifyPropertyChanged("ModernSubtitle");
+            }
+        }
+
+        private string _modernSubtitle { get; set; }
+
+        public virtual string ModernSubtitle
+        {
+            get { return _modernSubtitle ?? _name; }
+            protected set
+            {
+                if (string.Equals(_modernSubtitle, value, StringComparison.Ordinal)) return;
+                _modernSubtitle = value;
+                NotifyPropertyChanged("ModernSubtitle");
             }
         }
 
@@ -159,6 +188,40 @@ namespace SidebarDiagnostics.Monitoring
                 _metrics = value;
 
                 NotifyPropertyChanged("Metrics");
+                NotifyPropertyChanged("ModernMetrics");
+            }
+        }
+
+        private iMetric[] _modernMetrics { get; set; }
+
+        public virtual iMetric[] ModernMetrics
+        {
+            get { return _modernMetrics ?? _metrics; }
+            protected set
+            {
+                _modernMetrics = value;
+                NotifyPropertyChanged("ModernMetrics");
+            }
+        }
+
+        private iMetric _headlineMetric { get; set; }
+
+        public virtual iMetric HeadlineMetric
+        {
+            get { return _headlineMetric; }
+            protected set
+            {
+                _headlineMetric = value;
+                NotifyPropertyChanged("HeadlineMetric");
+            }
+        }
+
+        internal void IncludeHeadlineInModernMetrics()
+        {
+            if (_headlineMetric != null && _modernMetrics != null && !_modernMetrics.Contains(_headlineMetric))
+            {
+                var list = new List<iMetric>(_modernMetrics) { _headlineMetric };
+                ModernMetrics = list.ToArray();
             }
         }
 
@@ -502,6 +565,19 @@ namespace SidebarDiagnostics.Monitoring
             }
 
             Metrics = _sensorList.ToArray();
+
+            string coreSummary = ModernSystemInfo.GetCpuCoreThreadSummary();
+            if (!string.IsNullOrEmpty(coreSummary) && !string.IsNullOrEmpty(Name))
+            {
+                ModernSubtitle = string.Format("{0} \u00B7 {1}", Name, coreSummary);
+            }
+
+            iMetric cpuTemp = Metrics.FirstOrDefault(m => m.Key == MetricKey.CPUTemp);
+            HeadlineMetric = cpuTemp;
+            ModernMetrics = Metrics
+                .Where(m => !ReferenceEquals(m, cpuTemp))
+                .OrderBy(m => m.Key == MetricKey.CPULoad ? 0 : (m.Key == MetricKey.CPUCoreLoad ? 1 : 2))
+                .ToArray();
         }
 
         public void InitRAM(IHardware board, MetricConfig[] metrics, bool roundAll)
@@ -548,6 +624,8 @@ namespace SidebarDiagnostics.Monitoring
                 }
             }
 
+            ISensor _freeSensorRef = _hardware.Sensors.Where(s => s.SensorType == SensorType.Data && s.Index == 1).FirstOrDefault();
+
             if (metrics.IsEnabled(MetricKey.RAMUsed))
             {
                 ISensor _usedSensor = _hardware.Sensors.Where(s => s.SensorType == SensorType.Data && s.Index == 0).FirstOrDefault();
@@ -555,13 +633,13 @@ namespace SidebarDiagnostics.Monitoring
                 if (_usedSensor != null)
                 {
                     // LibreHardwareMonitor 0.9.7+ reports SensorType.Data in bytes (formerly GB).
-                    _sensorList.Add(new OHMMetric(_usedSensor, MetricKey.RAMUsed, DataType.Gigabyte, null, roundAll, 0, BytesToGigabytes.Instance));
+                    _sensorList.Add(new RAMUsedMetric(_usedSensor, _freeSensorRef, ModernSystemInfo.GetTotalRamGB(), MetricKey.RAMUsed, DataType.Gigabyte, null, roundAll, 0, BytesToGigabytes.Instance));
                 }
             }
 
             if (metrics.IsEnabled(MetricKey.RAMFree))
             {
-                ISensor _freeSensor = _hardware.Sensors.Where(s => s.SensorType == SensorType.Data && s.Index == 1).FirstOrDefault();
+                ISensor _freeSensor = _freeSensorRef;
 
                 if (_freeSensor != null)
                 {
@@ -571,6 +649,9 @@ namespace SidebarDiagnostics.Monitoring
             }
 
             Metrics = _sensorList.ToArray();
+            ModernMetrics = Metrics
+                .OrderBy(m => m.Key == MetricKey.RAMUsed ? 0 : (m.Key == MetricKey.RAMLoad ? 1 : 2))
+                .ToArray();
         }
 
         public void InitGPU(MetricConfig[] metrics, bool roundAll, bool useGHz, bool useFahrenheit, double tempAlert, bool useWatts = false, bool showVRAMGB = false, bool showFanRPM = false)
@@ -699,6 +780,23 @@ namespace SidebarDiagnostics.Monitoring
             }
 
             Metrics = _sensorList.ToArray();
+
+            ISensor _vramTotalSensor = _hardware.Sensors.Where(s => s.SensorType == SensorType.Data && s.Name == "GPU Memory Total").FirstOrDefault();
+            if (_vramTotalSensor != null && _vramTotalSensor.Value.HasValue && _vramTotalSensor.Value.Value > 0f && !string.IsNullOrEmpty(Name))
+            {
+                double vramGB = _vramTotalSensor.Value.Value / 1073741824d;
+                if (vramGB >= 1d)
+                {
+                    ModernSubtitle = string.Format("{0} \u00B7 {1:0} GB", Name, Math.Round(vramGB));
+                }
+            }
+
+            iMetric gpuTemp = Metrics.FirstOrDefault(m => m.Key == MetricKey.GPUTemp);
+            HeadlineMetric = gpuTemp;
+            ModernMetrics = Metrics
+                .Where(m => !ReferenceEquals(m, gpuTemp))
+                .OrderBy(m => m.Key == MetricKey.GPUCoreLoad ? 0 : (m.Key == MetricKey.GPUVRAMLoad ? 1 : 2))
+                .ToArray();
         }
 
         public void InitMotherboard(MetricConfig[] metrics, bool roundAll, bool useFahrenheit, double tempAlert)

@@ -39,6 +39,14 @@ namespace SidebarDiagnostics.Monitoring
 
         bool IsAlert { get; }
 
+        double AlertThreshold { get; }
+
+        bool HasBar { get; }
+
+        double BarPercent { get; }
+
+        string ModernText { get; }
+
         bool IsNumeric { get; }
 
         bool IsVisible { get; }
@@ -258,6 +266,7 @@ namespace SidebarDiagnostics.Monitoring
                 _append = value;
 
                 NotifyPropertyChanged("Append");
+                NotifyPropertyChanged("HasBar");
             }
         }
 
@@ -279,6 +288,7 @@ namespace SidebarDiagnostics.Monitoring
                 _nValue = value;
 
                 NotifyPropertyChanged("nValue");
+                NotifyPropertyChanged("BarPercent");
             }
         }
 
@@ -321,6 +331,7 @@ namespace SidebarDiagnostics.Monitoring
                 _text = value;
 
                 NotifyPropertyChanged("Text");
+                NotifyPropertyChanged("ModernText");
             }
         }
 
@@ -358,6 +369,53 @@ namespace SidebarDiagnostics.Monitoring
                 }
             }
         }
+
+        public double AlertThreshold
+        {
+            get { return _alertValue; }
+        }
+
+        public virtual bool HasBar
+        {
+            get
+            {
+                if (_forceHasBar.HasValue)
+                {
+                    return _forceHasBar.Value;
+                }
+
+                return string.Equals(Append, "%", StringComparison.Ordinal) || string.Equals(Append, " %", StringComparison.Ordinal);
+            }
+        }
+
+        public virtual double BarPercent
+        {
+            get { return _barPercentOverride ?? nValue; }
+        }
+
+        public virtual string ModernText
+        {
+            get { return _modernTextOverride ?? Text; }
+        }
+
+        public void SetModernDisplay(string modernText = null, bool? hasBar = null, double? barPercent = null)
+        {
+            bool textChanged = !string.Equals(_modernTextOverride, modernText, StringComparison.Ordinal);
+            bool barChanged = _forceHasBar != hasBar;
+            bool pctChanged = _barPercentOverride != barPercent;
+
+            _modernTextOverride = modernText;
+            _forceHasBar = hasBar;
+            _barPercentOverride = barPercent;
+
+            if (textChanged) NotifyPropertyChanged("ModernText");
+            if (barChanged) NotifyPropertyChanged("HasBar");
+            if (pctChanged) NotifyPropertyChanged("BarPercent");
+        }
+
+        protected bool? _forceHasBar;
+        protected double? _barPercentOverride;
+        protected string _modernTextOverride;
 
         public virtual bool IsNumeric
         {
@@ -550,6 +608,56 @@ namespace SidebarDiagnostics.Monitoring
         private bool _disposed { get; set; } = false;
     }
 
+    public class RAMUsedMetric : OHMMetric
+    {
+        public RAMUsedMetric(ISensor usedSensor, ISensor freeSensor, double fallbackTotalGB, MetricKey key, DataType dataType, string label = null, bool round = false, double alertValue = 0, iConverter converter = null)
+            : base(usedSensor, key, dataType, label, round, alertValue, converter)
+        {
+            _freeSensor = freeSensor;
+            _fallbackTotalGB = fallbackTotalGB;
+        }
+
+        public override void Update()
+        {
+            base.Update();
+
+            double totalGB = _fallbackTotalGB;
+            if (_freeSensor != null && _freeSensor.Value.HasValue && Value > 0d)
+            {
+                double freeGB = _freeSensor.Value.Value;
+                if (freeGB > 1024d)
+                {
+                    freeGB /= 1073741824d;
+                }
+
+                double sumGB = Value + freeGB;
+                if (sumGB > 0.5d && totalGB <= 0d)
+                {
+                    totalGB = Math.Round(sumGB);
+                }
+            }
+
+            if (totalGB > 0d)
+            {
+                double pct = Math.Max(0d, Math.Min(100d, (Value / totalGB) * 100d));
+                string modernText = string.Format("{0:0.0} / {1:0} GB", Value, Math.Round(totalGB));
+                SetModernDisplay(modernText, true, pct);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _freeSensor = null;
+            }
+            base.Dispose(disposing);
+        }
+
+        private ISensor _freeSensor;
+        private readonly double _fallbackTotalGB;
+    }
+
     public class GPUVRAMMLoadMetric : BaseMetric
     {
         public GPUVRAMMLoadMetric(ISensor memoryUsedSensor, ISensor memoryTotalSensor, MetricKey key, DataType dataType, string label = null, bool round = false, double alertValue = 0, iConverter converter = null, bool showAsData = false) : base(key, dataType, label, round, alertValue, converter)
@@ -586,6 +694,11 @@ namespace SidebarDiagnostics.Monitoring
             Dispose(false);
         }
 
+        public override bool HasBar
+        {
+            get { return true; }
+        }
+
         public override void Update()
         {
             if (_memoryUsedSensor.Value.HasValue && _memoryTotalSensor.Value.HasValue)
@@ -605,10 +718,16 @@ namespace SidebarDiagnostics.Monitoring
                         float usedGB = usedMB / 1024f;
                         float totalGB = totalMB / 1024f;
                         Text = string.Format("{0:0.0} GB / {1:0.0} GB", usedGB, totalGB);
+                        double roundedTotal = Math.Round(totalGB);
+                        string totalStr = Math.Abs(totalGB - roundedTotal) < 0.15d
+                            ? string.Format("{0:0}", roundedTotal)
+                            : string.Format("{0:0.0}", totalGB);
+                        SetModernDisplay(string.Format("{0:0.0} / {1} GB", usedGB, totalStr), true, total > 0f ? (used / total) * 100f : 0f);
                     }
                     else
                     {
                         Text = string.Format("{0:0} MB / {1:0} MB", usedMB, totalMB);
+                        SetModernDisplay(string.Format("{0:0} / {1:0} MB", usedMB, totalMB), true, total > 0f ? (used / total) * 100f : 0f);
                     }
                     
                     // Keep updating percentage values for alerts and charts
@@ -618,6 +737,7 @@ namespace SidebarDiagnostics.Monitoring
                 else
                 {
                     float load = total > 0f ? (used / total) * 100f : 0f;
+                    SetModernDisplay(null, true, null);
                     Update(load);
                 }
             }

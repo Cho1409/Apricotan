@@ -100,6 +100,20 @@ namespace SidebarDiagnostics.Monitoring
             Metrics = _metrics.ToArray();
         }
 
+        public DriveMonitor(string id, string name, iMetric loadMetric, iMetric[] extraMetrics = null, State status = State.LoadBarStacked)
+            : base(id, name, true)
+        {
+            Status = status;
+            LoadMetric = loadMetric;
+            _loadEnabled = loadMetric != null;
+            _spaceEnabled = false;
+
+            var list = new List<iMetric>();
+            if (loadMetric != null) list.Add(loadMetric);
+            if (extraMetrics != null) list.AddRange(extraMetrics);
+            Metrics = list.ToArray();
+        }
+
         public new void Dispose()
         {
             Dispose(true);
@@ -279,6 +293,16 @@ namespace SidebarDiagnostics.Monitoring
                 }
             }
         }
+
+        public iMetric[] ModernExtraMetrics
+        {
+            get
+            {
+                return Metrics.Where(m => m.Key != MetricKey.DriveLoad).ToArray();
+            }
+        }
+
+        public bool HasModernDriveBar => LoadMetric != null;
 
         private bool _loadEnabled { get; set; }
 

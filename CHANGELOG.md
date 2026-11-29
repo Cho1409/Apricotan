@@ -2,6 +2,10 @@
 
 This file is the source for GitHub release notes. Keep it updated as changes land; each version section becomes the release body when that version ships.
 
+## 4.6.0 (unreleased)
+
+- **New Modern theme, matching the website:** cleaner cards with section headlines, slim colour-coded bars, compact AI usage with reset countdowns, and four styles (Frosted glass, Solid, Transparent, Light). Existing users keep the Classic look until they switch in Settings > Layout.
+
 ## 4.5.9 (released 2026-11-29)
 
 - **New Devices monitor:** shows the battery level of Bluetooth and wireless devices such as game controllers (Xbox, PlayStation and others), headphones, mice and keyboards. When a device with a battery connects for the first time, SideMon asks whether to show it. Off by default; low-battery alert included.

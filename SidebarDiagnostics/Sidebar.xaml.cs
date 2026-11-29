@@ -307,7 +307,9 @@ namespace SidebarDiagnostics
                 ClearClickThrough();
             }
 
-            FontFamily = Framework.SidebarFonts.GetFamily(Framework.Settings.Instance.FontFamilyName);
+            FontFamily = Framework.Settings.Instance.IsModernTheme
+                ? Framework.Settings.Instance.ModernFontFamily
+                : Framework.SidebarFonts.GetFamily(Framework.Settings.Instance.FontFamilyName);
 
             MainContent.Width = double.NaN;
             MainContent.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -514,6 +516,14 @@ namespace SidebarDiagnostics
             if (ContentStack == null || WindowControls == null)
             {
                 return 0d;
+            }
+
+            if (Framework.Settings.Instance.IsModernTheme)
+            {
+                double _modernWidth = Math.Max(0d, Framework.Settings.Instance.SidebarWidth - 24d);
+                ContentStack.Measure(new Size(_modernWidth, double.PositiveInfinity));
+                double _modernHeight = ContentStack.DesiredSize.Height;
+                return _modernHeight > 0d ? 16d + _modernHeight : 0d;
             }
 
             double _availableWidth = Math.Max(0d, Framework.Settings.Instance.SidebarWidth - 30d);
@@ -937,6 +947,19 @@ namespace SidebarDiagnostics
                 else
                 {
                     BackgroundBorder.Background = new SolidColorBrush(tintColor) { Opacity = settings.BGOpacity };
+                }
+
+                if (settings.IsModernTheme)
+                {
+                    BackgroundBorder.BorderBrush = settings.ModernEdgeBorderBrush;
+                    BackgroundBorder.BorderThickness = settings.DockEdge == DockEdge.Left
+                        ? new Thickness(0, 0, 1, 0)
+                        : new Thickness(1, 0, 0, 0);
+                }
+                else
+                {
+                    BackgroundBorder.BorderBrush = Brushes.Transparent;
+                    BackgroundBorder.BorderThickness = new Thickness(0);
                 }
             }
 

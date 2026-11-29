@@ -1776,4 +1776,52 @@
     <value>Never for this device</value>
     <comment>First-connect device prompt permanent dismiss button</comment>
   </data>
+  <data name="SettingsUiGroupAppearance" xml:space="preserve">
+    <value>Appearance</value>
+    <comment>Appearance group header in Settings &gt; Layout</comment>
+  </data>
+  <data name="SettingsUiThemeHeader" xml:space="preserve">
+    <value>Theme</value>
+    <comment>Sidebar theme setting header</comment>
+  </data>
+  <data name="SettingsUiThemeDesc" xml:space="preserve">
+    <value>Choose between the classic layout and the modern card theme.</value>
+    <comment>Sidebar theme setting description</comment>
+  </data>
+  <data name="SettingsUiThemeClassic" xml:space="preserve">
+    <value>Classic</value>
+    <comment>Classic sidebar theme option</comment>
+  </data>
+  <data name="SettingsUiThemeModern" xml:space="preserve">
+    <value>Modern</value>
+    <comment>Modern sidebar theme option</comment>
+  </data>
+  <data name="SettingsUiThemeStyleHeader" xml:space="preserve">
+    <value>Style</value>
+    <comment>Modern theme style preset header</comment>
+  </data>
+  <data name="SettingsUiThemeStyleDesc" xml:space="preserve">
+    <value>Applies a preset to background, cards and text; you can still fine-tune individual settings in Appearance.</value>
+    <comment>Modern theme style preset description</comment>
+  </data>
+  <data name="SettingsUiStyleFrostedGlass" xml:space="preserve">
+    <value>Frosted glass</value>
+    <comment>Modern theme Frosted glass style</comment>
+  </data>
+  <data name="SettingsUiStyleSolid" xml:space="preserve">
+    <value>Solid</value>
+    <comment>Modern theme Solid style</comment>
+  </data>
+  <data name="SettingsUiStyleTransparent" xml:space="preserve">
+    <value>Transparent</value>
+    <comment>Modern theme Transparent style</comment>
+  </data>
+  <data name="SettingsUiStyleLight" xml:space="preserve">
+    <value>Light</value>
+    <comment>Modern theme Light style</comment>
+  </data>
+  <data name="UsageModernHeadline" xml:space="preserve">
+    <value>used · resets in</value>
+    <comment>Right-aligned headline text in the Modern AI usage section header</comment>
+  </data>
 </root>

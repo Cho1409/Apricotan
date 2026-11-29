@@ -15,6 +15,20 @@ namespace SidebarDiagnostics.Models
             InitMonitors();
         }
 
+        // Constructor for offline UI previews/tests using synthetic panels without touching hardware.
+        public SidebarModel(MonitorPanel[] panels, string time, string modernTime, string date, bool showClock = true, bool showDate = true, bool showMachineName = false, string machineName = null)
+        {
+            ShowMachineName = showMachineName;
+            MachineName = machineName ?? Environment.MachineName;
+            ShowClock = showClock;
+            ShowDate = showDate;
+            Time = time;
+            ModernTime = modernTime;
+            Date = date;
+            MonitorManager = new MonitorManager(panels);
+            Ready = true;
+        }
+
         public void Dispose()
         {
             Dispose(true);
@@ -55,12 +69,14 @@ namespace SidebarDiagnostics.Models
 
         public void Pause()
         {
+            ModernBar.AnimationsEnabled = false;
             PauseClock();
             PauseMonitors();
         }
 
         public void Resume()
         {
+            ModernBar.AnimationsEnabled = true;
             ResumeClock();
             ResumeMonitors();
         }
@@ -139,6 +155,7 @@ namespace SidebarDiagnostics.Models
             DateTime _now = DateTime.Now;
 
             Time = _now.ToString(Framework.Settings.Instance.Clock24HR ? "H:mm:ss" : "h:mm:ss tt", Culture.CultureInfo);
+            ModernTime = _now.ToString(Framework.Settings.Instance.Clock24HR ? "HH:mm" : "h:mm tt", Culture.CultureInfo);
 
             if (ShowDate)
             {
@@ -321,6 +338,27 @@ namespace SidebarDiagnostics.Models
                 _time = value;
 
                 NotifyPropertyChanged("Time");
+            }
+        }
+
+        private string _modernTime { get; set; }
+
+        public string ModernTime
+        {
+            get
+            {
+                return _modernTime;
+            }
+            set
+            {
+                if (string.Equals(_modernTime, value, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _modernTime = value;
+
+                NotifyPropertyChanged("ModernTime");
             }
         }
 

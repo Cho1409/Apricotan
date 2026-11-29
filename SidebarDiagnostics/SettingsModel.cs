@@ -70,6 +70,8 @@ namespace SidebarDiagnostics.Models
             nameof(ShowFpsOverlay),
             nameof(FpsOverlayCorner),
             nameof(FpsOverlayOpacity),
+            nameof(SidebarTheme),
+            nameof(ThemeStyle),
             nameof(UseCardStyle),
             nameof(ShowAccentBars),
             nameof(AccentColor),
@@ -1510,6 +1512,151 @@ namespace SidebarDiagnostics.Models
 
                 NotifyPropertyChanged("FontSizeItems");
             }
+        }
+
+        private SidebarTheme _sidebarTheme { get; set; }
+
+        public SidebarTheme SidebarTheme
+        {
+            get
+            {
+                return _sidebarTheme;
+            }
+            set
+            {
+                if (_sidebarTheme == value)
+                {
+                    return;
+                }
+
+                bool _switchingToModern = _initialized && value == SidebarTheme.Modern && _sidebarTheme != SidebarTheme.Modern;
+                _sidebarTheme = value;
+
+                NotifyPropertyChanged("SidebarTheme");
+                NotifyPropertyChanged("IsThemeClassic");
+                NotifyPropertyChanged("IsThemeModern");
+
+                if (_switchingToModern)
+                {
+                    ApplyThemeStylePreset(_themeStyle);
+                }
+            }
+        }
+
+        public bool IsThemeClassic
+        {
+            get { return _sidebarTheme == SidebarTheme.Classic; }
+            set { if (value) { SidebarTheme = SidebarTheme.Classic; } }
+        }
+
+        public bool IsThemeModern
+        {
+            get { return _sidebarTheme == SidebarTheme.Modern; }
+            set { if (value) { SidebarTheme = SidebarTheme.Modern; } }
+        }
+
+        private ThemeStyle _themeStyle { get; set; }
+
+        public ThemeStyle ThemeStyle
+        {
+            get
+            {
+                return _themeStyle;
+            }
+            set
+            {
+                if (_themeStyle == value)
+                {
+                    return;
+                }
+
+                _themeStyle = value;
+
+                NotifyPropertyChanged("ThemeStyle");
+                NotifyPropertyChanged("IsStyleFrostedGlass");
+                NotifyPropertyChanged("IsStyleSolid");
+                NotifyPropertyChanged("IsStyleTransparent");
+                NotifyPropertyChanged("IsStyleLight");
+
+                if (_initialized && _sidebarTheme == SidebarTheme.Modern)
+                {
+                    ApplyThemeStylePreset(value);
+                }
+            }
+        }
+
+        public bool IsStyleFrostedGlass
+        {
+            get { return _themeStyle == ThemeStyle.FrostedGlass; }
+            set { if (value) { ThemeStyle = ThemeStyle.FrostedGlass; } }
+        }
+
+        public bool IsStyleSolid
+        {
+            get { return _themeStyle == ThemeStyle.Solid; }
+            set { if (value) { ThemeStyle = ThemeStyle.Solid; } }
+        }
+
+        public bool IsStyleTransparent
+        {
+            get { return _themeStyle == ThemeStyle.Transparent; }
+            set { if (value) { ThemeStyle = ThemeStyle.Transparent; } }
+        }
+
+        public bool IsStyleLight
+        {
+            get { return _themeStyle == ThemeStyle.Light; }
+            set { if (value) { ThemeStyle = ThemeStyle.Light; } }
+        }
+
+        public void ApplyThemeStylePreset(ThemeStyle style)
+        {
+            switch (style)
+            {
+                case ThemeStyle.FrostedGlass:
+                    GlassBackground = true;
+                    AutoBGColor = false;
+                    BGColor = "#0E121A";
+                    BGOpacity = 0.40d;
+                    FontColor = "#F2F5F9";
+                    UseCardStyle = true;
+                    ShowAccentBars = true;
+                    if (AlwaysTop) { AlwaysTop = false; }
+                    break;
+
+                case ThemeStyle.Solid:
+                    GlassBackground = false;
+                    AutoBGColor = false;
+                    BGColor = "#111419";
+                    BGOpacity = 1.00d;
+                    FontColor = "#F2F5F9";
+                    UseCardStyle = true;
+                    ShowAccentBars = true;
+                    break;
+
+                case ThemeStyle.Transparent:
+                    GlassBackground = false;
+                    AutoBGColor = false;
+                    BGColor = "#000000";
+                    BGOpacity = 0.00d;
+                    FontColor = "#F2F5F9";
+                    UseCardStyle = false;
+                    ShowAccentBars = true;
+                    break;
+
+                case ThemeStyle.Light:
+                    GlassBackground = true;
+                    AutoBGColor = false;
+                    BGColor = "#F3F4F7";
+                    BGOpacity = 0.85d;
+                    FontColor = "#1A1E25";
+                    UseCardStyle = true;
+                    ShowAccentBars = true;
+                    if (AlwaysTop) { AlwaysTop = false; }
+                    break;
+            }
+
+            NotifyBGMode();
         }
 
         private bool _useCardStyle { get; set; }

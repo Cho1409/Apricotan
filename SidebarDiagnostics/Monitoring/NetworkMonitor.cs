@@ -26,6 +26,7 @@ namespace SidebarDiagnostics.Monitoring
         public NetworkMonitor(NetworkInterface nic, string name, string extIP, MetricConfig[] metrics, bool showName = true, bool roundAll = false, bool useBytes = false, double bandwidthInAlert = 0, double bandwidthOutAlert = 0) : base(nic.Id, name, showName)
         {
             _nic = nic;
+            LinkSpeedText = FormatLinkSpeed(nic);
 
             iConverter _converter;
 
@@ -68,6 +69,64 @@ namespace SidebarDiagnostics.Monitoring
             }
 
             Metrics = _metrics.ToArray();
+        }
+
+        public NetworkMonitor(string id, string name, string linkSpeedText, iMetric inMetric, iMetric outMetric, iMetric[] extraMetrics = null, bool showName = false)
+            : base(id, name, showName)
+        {
+            LinkSpeedText = linkSpeedText;
+            InMetric = inMetric;
+            OutMetric = outMetric;
+
+            var list = new List<iMetric>();
+            if (extraMetrics != null) list.AddRange(extraMetrics);
+            if (inMetric != null) list.Add(inMetric);
+            if (outMetric != null) list.Add(outMetric);
+            Metrics = list.ToArray();
+        }
+
+        private static string FormatLinkSpeed(NetworkInterface nic)
+        {
+            if (nic == null)
+            {
+                return null;
+            }
+
+            long bps;
+            try
+            {
+                bps = nic.Speed;
+            }
+            catch
+            {
+                return null;
+            }
+
+            if (bps <= 0 || bps >= 1_000_000_000_000L)
+            {
+                return null;
+            }
+
+            bool isEth = nic.NetworkInterfaceType == NetworkInterfaceType.Ethernet ||
+                         nic.NetworkInterfaceType == NetworkInterfaceType.GigabitEthernet ||
+                         nic.NetworkInterfaceType == NetworkInterfaceType.FastEthernetT ||
+                         nic.NetworkInterfaceType == NetworkInterfaceType.FastEthernetFx;
+
+            if (bps >= 1_000_000_000L)
+            {
+                double gbps = bps / 1_000_000_000d;
+                return isEth
+                    ? string.Format("{0:0.#} GbE", gbps)
+                    : string.Format("{0:0.#} Gbps", gbps);
+            }
+
+            if (bps >= 1_000_000L)
+            {
+                double mbps = bps / 1_000_000d;
+                return string.Format("{0:0} Mb/s", mbps);
+            }
+
+            return null;
         }
 
         ~NetworkMonitor()
@@ -118,7 +177,7 @@ namespace SidebarDiagnostics.Monitoring
 
         public override void Update()
         {
-            if (InMetric == null && OutMetric == null)
+            if (_nic == null || (InMetric == null && OutMetric == null))
             {
                 base.Update();
                 return;
@@ -189,6 +248,16 @@ namespace SidebarDiagnostics.Monitoring
                 return "";
             }
         }
+
+        public string LinkSpeedText { get; private set; }
+
+        public bool HasThroughputRow => InMetric != null || OutMetric != null;
+
+        public bool HasInMetric => InMetric != null;
+
+        public bool HasOutMetric => OutMetric != null;
+
+        public iMetric[] NonThroughputMetrics => Metrics?.Where(m => m != InMetric && m != OutMetric).ToArray() ?? Array.Empty<iMetric>();
 
         public iMetric InMetric { get; private set; }
 

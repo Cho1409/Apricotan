@@ -156,12 +156,14 @@ namespace SidebarDiagnostics
 
             bool _cultureChanged = !string.Equals(Model.Culture, Framework.Settings.Instance.Culture, StringComparison.Ordinal);
 
-            // glass, card/bar toggles, and culture changes restyle the whole window, so recreate the sidebar
+            // glass, card/bar toggles, theme changes, and culture changes restyle the whole window, so recreate the sidebar
             bool _reloadNeeded =
                 Model.GlassBackground != Framework.Settings.Instance.GlassBackground ||
                 Model.UseCardStyle != Framework.Settings.Instance.UseCardStyle ||
                 Model.ShowAccentBars != Framework.Settings.Instance.ShowAccentBars ||
                 Model.GlassBlurAmount != Framework.Settings.Instance.GlassBlurAmount ||
+                Model.SidebarTheme != Framework.Settings.Instance.SidebarTheme ||
+                Model.ThemeStyle != Framework.Settings.Instance.ThemeStyle ||
                 Model.GlassBackground ||
                 _cultureChanged;
 

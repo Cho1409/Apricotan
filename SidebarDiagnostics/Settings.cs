@@ -38,13 +38,19 @@ namespace SidebarDiagnostics.Framework
 
         private static Settings Load()
         {
+            return LoadFromFile(Paths.SettingsFile);
+        }
+
+        public static Settings LoadFromFile(string path)
+        {
             Settings settings = null;
+            bool fileExisted = File.Exists(path);
             // a corrupt or truncated settings file must never prevent startup
             try
             {
-                if (File.Exists(Paths.SettingsFile))
+                if (fileExisted)
                 {
-                    settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(Paths.SettingsFile), JsonOptions);
+                    settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), JsonOptions);
                 }
             }
             catch (Exception e)
@@ -52,7 +58,7 @@ namespace SidebarDiagnostics.Framework
                 ErrorLog.Write(e);
                 try
                 {
-                    File.Move(Paths.SettingsFile, Paths.SettingsFile + ".bak", true);
+                    File.Move(path, path + ".bak", true);
                 }
                 catch { }
             }
@@ -60,10 +66,72 @@ namespace SidebarDiagnostics.Framework
             if (settings == null)
             {
                 settings = new Settings();
+                if (!fileExisted)
+                {
+                    settings.ApplyNewInstallDefaults();
+                }
             }
 
             settings.MonitorConfig = Monitoring.MonitorConfig.CheckConfig(settings.MonitorConfig);
             return settings;
+        }
+
+        public void ApplyNewInstallDefaults()
+        {
+            SidebarTheme = SidebarTheme.Modern;
+            ThemeStyle = ThemeStyle.FrostedGlass;
+            ApplyThemeStylePreset(ThemeStyle.FrostedGlass);
+            SidebarWidth = 262;
+        }
+
+        public void ApplyThemeStylePreset(ThemeStyle style)
+        {
+            ThemeStyle = style;
+
+            switch (style)
+            {
+                case ThemeStyle.FrostedGlass:
+                    GlassBackground = true;
+                    AutoBGColor = false;
+                    BGColor = "#0E121A";
+                    BGOpacity = 0.40d;
+                    FontColor = "#F2F5F9";
+                    UseCardStyle = true;
+                    ShowAccentBars = true;
+                    AlwaysTop = false;
+                    break;
+
+                case ThemeStyle.Solid:
+                    GlassBackground = false;
+                    AutoBGColor = false;
+                    BGColor = "#111419";
+                    BGOpacity = 1.00d;
+                    FontColor = "#F2F5F9";
+                    UseCardStyle = true;
+                    ShowAccentBars = true;
+                    break;
+
+                case ThemeStyle.Transparent:
+                    GlassBackground = false;
+                    AutoBGColor = false;
+                    BGColor = "#000000";
+                    BGOpacity = 0.00d;
+                    FontColor = "#F2F5F9";
+                    UseCardStyle = false;
+                    ShowAccentBars = true;
+                    break;
+
+                case ThemeStyle.Light:
+                    GlassBackground = true;
+                    AutoBGColor = false;
+                    BGColor = "#F3F4F7";
+                    BGOpacity = 0.85d;
+                    FontColor = "#1A1E25";
+                    UseCardStyle = true;
+                    ShowAccentBars = true;
+                    AlwaysTop = false;
+                    break;
+            }
         }
 
         public void NotifyPropertyChanged(string propertyName)
@@ -636,6 +704,177 @@ namespace SidebarDiagnostics.Framework
             }
         }
 
+        private SidebarTheme _sidebarTheme { get; set; } = SidebarTheme.Classic;
+
+        [JsonPropertyName("SidebarTheme")]
+        public SidebarTheme SidebarTheme
+        {
+            get
+            {
+                return _sidebarTheme;
+            }
+            set
+            {
+                if (_sidebarTheme == value)
+                {
+                    return;
+                }
+
+                _sidebarTheme = value;
+
+                NotifyPropertyChanged("SidebarTheme");
+                NotifyModernThemeProperties();
+            }
+        }
+
+        private ThemeStyle _themeStyle { get; set; } = ThemeStyle.FrostedGlass;
+
+        [JsonPropertyName("ThemeStyle")]
+        public ThemeStyle ThemeStyle
+        {
+            get
+            {
+                return _themeStyle;
+            }
+            set
+            {
+                if (_themeStyle == value)
+                {
+                    return;
+                }
+
+                _themeStyle = value;
+
+                NotifyPropertyChanged("ThemeStyle");
+                NotifyModernThemeProperties();
+            }
+        }
+
+        private void NotifyModernThemeProperties()
+        {
+            NotifyPropertyChanged("IsModernTheme");
+            NotifyPropertyChanged("IsModernLight");
+            NotifyPropertyChanged("IsModernTransparent");
+            NotifyPropertyChanged("ModernCardBackgroundBrush");
+            NotifyPropertyChanged("ModernCardBorderBrush");
+            NotifyPropertyChanged("ModernDimForegroundBrush");
+            NotifyPropertyChanged("ModernBarTrackBrush");
+            NotifyPropertyChanged("ModernTextEffect");
+            NotifyPropertyChanged("ModernEdgeBorderBrush");
+        }
+
+        [JsonIgnore]
+        public bool IsModernTheme => _sidebarTheme == SidebarTheme.Modern;
+
+        [JsonIgnore]
+        public bool IsModernLight => _sidebarTheme == SidebarTheme.Modern && _themeStyle == ThemeStyle.Light;
+
+        [JsonIgnore]
+        public bool IsModernTransparent => _sidebarTheme == SidebarTheme.Modern && _themeStyle == ThemeStyle.Transparent;
+
+        private static readonly System.Windows.Media.SolidColorBrush _modernDarkCardBg = CreateFrozenBrush(0x0D, 0xFF, 0xFF, 0xFF);
+        private static readonly System.Windows.Media.SolidColorBrush _modernDarkCardBorder = CreateFrozenBrush(0x14, 0xFF, 0xFF, 0xFF);
+        private static readonly System.Windows.Media.SolidColorBrush _modernLightCardBg = CreateFrozenBrush(0xB3, 0xFF, 0xFF, 0xFF);
+        private static readonly System.Windows.Media.SolidColorBrush _modernLightCardBorder = CreateFrozenBrush(0x0F, 0x00, 0x00, 0x00);
+        private static readonly System.Windows.Media.SolidColorBrush _modernDarkDim = CreateFrozenBrush(0xFF, 0xA8, 0xB1, 0xBD);
+        // Transparent style sits directly on the wallpaper: dim labels need more contrast
+        private static readonly System.Windows.Media.SolidColorBrush _modernTransparentDim = CreateFrozenBrush(0xFF, 0xDC, 0xE2, 0xEA);
+        private static readonly System.Windows.Media.SolidColorBrush _modernLightDim = CreateFrozenBrush(0xFF, 0x5A, 0x63, 0x71);
+        private static readonly System.Windows.Media.SolidColorBrush _modernDarkTrack = CreateFrozenBrush(0x1A, 0xFF, 0xFF, 0xFF);
+        private static readonly System.Windows.Media.SolidColorBrush _modernLightTrack = CreateFrozenBrush(0x1A, 0x00, 0x00, 0x00);
+        private static readonly System.Windows.Media.SolidColorBrush _modernSolidEdge = CreateFrozenBrush(0xFF, 0x00, 0x00, 0x00);
+        private static readonly System.Windows.Media.Effects.DropShadowEffect _modernTransparentShadow = CreateFrozenShadow();
+
+        private static System.Windows.Media.SolidColorBrush CreateFrozenBrush(byte a, byte r, byte g, byte b)
+        {
+            var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(a, r, g, b));
+            brush.Freeze();
+            return brush;
+        }
+
+        private static System.Windows.Media.Effects.DropShadowEffect CreateFrozenShadow()
+        {
+            var fx = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                BlurRadius = 3d,
+                ShadowDepth = 1d,
+                Direction = 270d,
+                Color = System.Windows.Media.Colors.Black,
+                Opacity = 0.85d
+            };
+            fx.Freeze();
+            return fx;
+        }
+
+        [JsonIgnore]
+        public System.Windows.Media.Brush ModernCardBackgroundBrush
+        {
+            get
+            {
+                if (!UseCardStyle)
+                {
+                    return System.Windows.Media.Brushes.Transparent;
+                }
+
+                return IsModernLight ? _modernLightCardBg : _modernDarkCardBg;
+            }
+        }
+
+        [JsonIgnore]
+        public System.Windows.Media.Brush ModernCardBorderBrush
+        {
+            get
+            {
+                if (!UseCardStyle)
+                {
+                    return System.Windows.Media.Brushes.Transparent;
+                }
+
+                return IsModernLight ? _modernLightCardBorder : _modernDarkCardBorder;
+            }
+        }
+
+        [JsonIgnore]
+        public System.Windows.Media.Brush ModernDimForegroundBrush
+        {
+            get
+            {
+                return IsModernLight ? _modernLightDim : (IsModernTransparent ? _modernTransparentDim : _modernDarkDim);
+            }
+        }
+
+        [JsonIgnore]
+        public System.Windows.Media.Brush ModernBarTrackBrush
+        {
+            get
+            {
+                return IsModernLight ? _modernLightTrack : _modernDarkTrack;
+            }
+        }
+
+        [JsonIgnore]
+        public System.Windows.Media.Effects.Effect ModernTextEffect
+        {
+            get
+            {
+                return IsModernTransparent ? _modernTransparentShadow : null;
+            }
+        }
+
+        [JsonIgnore]
+        public System.Windows.Media.Brush ModernEdgeBorderBrush
+        {
+            get
+            {
+                if (!IsModernTheme || IsModernTransparent || IsModernLight)
+                {
+                    return System.Windows.Media.Brushes.Transparent;
+                }
+
+                return _themeStyle == ThemeStyle.Solid ? _modernSolidEdge : _modernDarkCardBorder;
+            }
+        }
+
         private bool _useCardStyle { get; set; } = true;
 
         public bool UseCardStyle
@@ -651,6 +890,8 @@ namespace SidebarDiagnostics.Framework
                 NotifyPropertyChanged("UseCardStyle");
                 NotifyPropertyChanged("CardBackgroundBrush");
                 NotifyPropertyChanged("CardBorderBrush");
+                NotifyPropertyChanged("ModernCardBackgroundBrush");
+                NotifyPropertyChanged("ModernCardBorderBrush");
             }
         }
 
@@ -856,6 +1097,37 @@ namespace SidebarDiagnostics.Framework
             }
         }
 
+        private static readonly System.Windows.Media.FontFamily _modernDefaultTextFont = new System.Windows.Media.FontFamily("Segoe UI Variable Text, Segoe UI");
+        private static readonly System.Windows.Media.FontFamily _modernDefaultClockFont = new System.Windows.Media.FontFamily("Segoe UI Variable Display, Segoe UI Light, Segoe UI");
+
+        [JsonIgnore]
+        public System.Windows.Media.FontFamily ModernFontFamily
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(_fontFamilyName) || string.Equals(_fontFamilyName, SidebarFonts.DefaultName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return _modernDefaultTextFont;
+                }
+
+                return SidebarFonts.GetFamily(_fontFamilyName);
+            }
+        }
+
+        [JsonIgnore]
+        public System.Windows.Media.FontFamily ModernClockFontFamily
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(_fontFamilyName) || string.Equals(_fontFamilyName, SidebarFonts.DefaultName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return _modernDefaultClockFont;
+                }
+
+                return SidebarFonts.GetFamily(_fontFamilyName);
+            }
+        }
+
         private string _fontFamilyName { get; set; } = SidebarFonts.DefaultName;
 
         public string FontFamilyName
@@ -869,6 +1141,8 @@ namespace SidebarDiagnostics.Framework
                 _fontFamilyName = value;
 
                 NotifyPropertyChanged("FontFamilyName");
+                NotifyPropertyChanged("ModernFontFamily");
+                NotifyPropertyChanged("ModernClockFontFamily");
             }
         }
 
@@ -1250,6 +1524,33 @@ namespace SidebarDiagnostics.Framework
                 return BarHeight * 8;
             }
         }
+
+        [JsonIgnore]
+        public double ModernFontScale
+        {
+            get
+            {
+                return FontSize > 0 ? FontSize / 14d : 1d;
+            }
+        }
+
+        [JsonIgnore]
+        public double ModernBodyFontSize => Math.Round(12d * ModernFontScale, 1);
+
+        [JsonIgnore]
+        public double ModernSmallFontSize => Math.Round(11d * ModernFontScale, 1);
+
+        [JsonIgnore]
+        public double ModernSubFontSize => Math.Round(10.5d * ModernFontScale, 1);
+
+        [JsonIgnore]
+        public double ModernClockFontSize => Math.Round(34d * ModernFontScale, 1);
+
+        [JsonIgnore]
+        public double ModernHeaderIconSize => Math.Round(14d * ModernFontScale, 1);
+
+        [JsonIgnore]
+        public double ModernDeviceIconSize => Math.Round(15d * ModernFontScale, 1);
     }
 
     public sealed class DateSetting
@@ -1298,6 +1599,22 @@ namespace SidebarDiagnostics.Framework
         public static readonly DateSetting Short = new DateSetting("M");
         public static readonly DateSetting Normal = new DateSetting("d");
         public static readonly DateSetting Long = new DateSetting("D");
+    }
+
+    [Serializable]
+    public enum SidebarTheme : byte
+    {
+        Classic = 0,
+        Modern = 1
+    }
+
+    [Serializable]
+    public enum ThemeStyle : byte
+    {
+        FrostedGlass = 0,
+        Solid = 1,
+        Transparent = 2,
+        Light = 3
     }
 
     [Serializable]

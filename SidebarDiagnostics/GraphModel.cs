@@ -84,6 +84,42 @@ namespace SidebarDiagnostics.Models
         {
             PlotModel _model = new PlotModel();
 
+            bool modern = Framework.Settings.Instance.IsModernTheme;
+            bool modernLight = Framework.Settings.Instance.IsModernLight;
+
+            if (modern)
+            {
+                OxyColor textCol = modernLight ? OxyColor.FromRgb(0x1A, 0x1E, 0x25) : OxyColor.FromRgb(0xF2, 0xF5, 0xF9);
+                OxyColor dimCol = modernLight ? OxyColor.FromRgb(0x5A, 0x63, 0x71) : OxyColor.FromRgb(0xA8, 0xB1, 0xBD);
+                OxyColor gridCol = modernLight ? OxyColor.FromArgb(0x1A, 0x00, 0x00, 0x00) : OxyColor.FromArgb(0x1A, 0xFF, 0xFF, 0xFF);
+                OxyColor borderCol = modernLight ? OxyColor.FromArgb(0x1F, 0x00, 0x00, 0x00) : OxyColor.FromArgb(0x26, 0xFF, 0xFF, 0xFF);
+
+                _model.Background = OxyColors.Transparent;
+                _model.PlotAreaBackground = OxyColors.Transparent;
+                _model.TextColor = textCol;
+                _model.PlotAreaBorderColor = borderCol;
+
+                _model.Axes.Add(new LogarithmicAxis()
+                {
+                    Position = AxisPosition.Left,
+                    MajorGridlineStyle = LineStyle.Solid,
+                    MajorGridlineColor = gridCol,
+                    TicklineColor = dimCol,
+                    TextColor = dimCol
+                });
+
+                _model.Axes.Add(new DateTimeAxis()
+                {
+                    Position = AxisPosition.Bottom,
+                    StringFormat = "T",
+                    Angle = 45,
+                    TicklineColor = dimCol,
+                    TextColor = dimCol
+                });
+
+                return _model;
+            }
+
             _model.Axes.Add(new LogarithmicAxis()
             {
                 Position = AxisPosition.Left,
@@ -105,6 +141,8 @@ namespace SidebarDiagnostics.Models
             _data = new Dictionary<iMetric, LineSeries>();
 
             PlotModel _model = NewPlotModel();
+            bool modern = Framework.Settings.Instance.IsModernTheme;
+            int idx = 0;
 
             foreach (iMetric _metric in Metrics)
             {
@@ -114,6 +152,17 @@ namespace SidebarDiagnostics.Models
                     TrackerFormatString = string.Format("{0}\r\n{{4:#,##0.##}}{1}\r\n{{2:T}}", _metric.FullName, _metric.nAppend)
                 };
 
+                if (modern && idx == 0)
+                {
+                    try
+                    {
+                        var c = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(Framework.Settings.Instance.AccentColor);
+                        _series.Color = OxyColor.FromRgb(c.R, c.G, c.B);
+                    }
+                    catch { }
+                }
+
+                idx++;
                 _data.Add(_metric, _series);
 
                 _metric.PropertyChanged += Metric_PropertyChanged;

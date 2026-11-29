@@ -3164,5 +3164,41 @@ namespace SidebarDiagnostics.Framework {
         public static string DevicePromptNever {
             get { return ResourceManager.GetString("DevicePromptNever", resourceCulture); }
         }
+        public static string SettingsUiGroupAppearance {
+            get { return ResourceManager.GetString("SettingsUiGroupAppearance", resourceCulture); }
+        }
+        public static string SettingsUiThemeHeader {
+            get { return ResourceManager.GetString("SettingsUiThemeHeader", resourceCulture); }
+        }
+        public static string SettingsUiThemeDesc {
+            get { return ResourceManager.GetString("SettingsUiThemeDesc", resourceCulture); }
+        }
+        public static string SettingsUiThemeClassic {
+            get { return ResourceManager.GetString("SettingsUiThemeClassic", resourceCulture); }
+        }
+        public static string SettingsUiThemeModern {
+            get { return ResourceManager.GetString("SettingsUiThemeModern", resourceCulture); }
+        }
+        public static string SettingsUiThemeStyleHeader {
+            get { return ResourceManager.GetString("SettingsUiThemeStyleHeader", resourceCulture); }
+        }
+        public static string SettingsUiThemeStyleDesc {
+            get { return ResourceManager.GetString("SettingsUiThemeStyleDesc", resourceCulture); }
+        }
+        public static string SettingsUiStyleFrostedGlass {
+            get { return ResourceManager.GetString("SettingsUiStyleFrostedGlass", resourceCulture); }
+        }
+        public static string SettingsUiStyleSolid {
+            get { return ResourceManager.GetString("SettingsUiStyleSolid", resourceCulture); }
+        }
+        public static string SettingsUiStyleTransparent {
+            get { return ResourceManager.GetString("SettingsUiStyleTransparent", resourceCulture); }
+        }
+        public static string SettingsUiStyleLight {
+            get { return ResourceManager.GetString("SettingsUiStyleLight", resourceCulture); }
+        }
+        public static string UsageModernHeadline {
+            get { return ResourceManager.GetString("UsageModernHeadline", resourceCulture); }
+        }
     }
 }

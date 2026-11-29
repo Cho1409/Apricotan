@@ -20,372 +20,787 @@
         Style="{StaticResource SidebarWindow}"
         Opacity="0">
         <win:AppBarWindow.Resources>
-        <conv:BoolToVisibilityConverter x:Key="BoolToVisibility" />
-            </win:AppBarWindow.Resources>
-            <Grid x:Name="LayoutRoot">
-                <!-- Background layer: solid tint, or (glass mode) an invisible fill over the real
-                     Windows acrylic blur that the window itself provides -->
-                <Border x:Name="BackgroundBorder" />
+            <ResourceDictionary>
+                <ResourceDictionary.MergedDictionaries>
+                    <ResourceDictionary Source="ModernTheme.xaml" />
+                </ResourceDictionary.MergedDictionaries>
+                <conv:BoolToVisibilityConverter x:Key="BoolToVisibility" />
 
-                <!-- Loading indicator: shown only while the sidebar initializes/reloads. Uses the same
-                     bar as the drive-usage bars, in the user's selected font colour. -->
-                <StackPanel x:Name="SkeletonPanel" VerticalAlignment="Top" Margin="16,22,16,0">
-                    <TextBlock Text="{x:Static frame:Resources.UsageLoading}"
-                               Foreground="{Binding Source={x:Static frame:Settings.Instance}, Path=FontColor, Mode=OneWay}"
-                               Opacity="0.85" />
-                    <ProgressBar x:Name="LoadBar" Style="{StaticResource DriveProgress}"
-                                 Width="Auto" HorizontalAlignment="Stretch" Margin="0,8,0,0" Value="0" />
-                </StackPanel>
+                <!-- ================= CLASSIC TEMPLATES (UNTOUCHED) ================= -->
+                <DataTemplate x:Key="ClassicMachineNameTemplate">
+                    <StackPanel Style="{StaticResource HeaderPanel}">
+                        <Label Content="{Binding Path=MachineName, Mode=OneWay}" Style="{StaticResource AppTitle}" />
+                    </StackPanel>
+                </DataTemplate>
 
-        <DockPanel x:Name="MainContent" Style="{StaticResource MainPanel}">
-            <StackPanel x:Name="WindowControls" Style="{StaticResource MenuBar}">
-                <Button Click="GraphButton_Click" Style="{StaticResource MenuButton}">
-                    <Path Width="12" Height="12" Data="M3 3v18h18 M7 15l4-5 3 3 5-7" />
-                </Button>
-                
-                <Button Click="SettingsButton_Click" Style="{StaticResource MenuButton}">
-                    <Path Width="12" Height="12" Data="M21 4h-7 M10 4H3 M21 12h-9 M8 12H3 M21 20h-5 M12 20H3 M14 2v4 M8 10v4 M16 18v4" />
-                </Button>
+                <DataTemplate x:Key="ClassicClockTemplate">
+                    <Border Style="{StaticResource GroupCard}">
+                        <StackPanel Style="{StaticResource GroupPanel}">
+                            <StackPanel Style="{StaticResource MonitorTitle}">
+                                <Path Style="{StaticResource AppIcon}" Data="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 7v5l3 2"></Path>
+                                <Label Content="{x:Static frame:Resources.Time}" Style="{StaticResource AppTitle}" />
+                            </StackPanel>
 
-                <Button Click="CloseButton_Click" Style="{StaticResource MenuButton}">
-                    <Path Width="12" Height="12" Data="M18 6 6 18 M6 6l12 12" />
-                </Button>
-            </StackPanel>
+                            <StackPanel Style="{StaticResource MonitorPanel}">
+                                <Label Content="{Binding Path=Time, Mode=OneWay}" Style="{StaticResource AppTitle}" />
+                                <ContentControl>
+                                    <ContentControl.Style>
+                                        <Style TargetType="{x:Type ContentControl}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Path=ShowDate, Mode=OneWay}" Value="True">
+                                                    <Setter Property="Content">
+                                                        <Setter.Value>
+                                                            <TextBlock Text="{Binding Path=Date, Mode=OneWay}" Margin="0,4,0,0" Style="{StaticResource AppText}" />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ContentControl.Style>
+                                </ContentControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
 
-            <!-- No scrolling and no local scaling here: when content would overflow
-                 the screen, Sidebar.xaml.cs measures it and writes the scale needed
-                 to fit into the real UIScale setting (Advanced tab), which the
-                 window already knows how to apply to everything, sidebar-wide. -->
-            <Border Margin="5,15" VerticalAlignment="{Binding Source={x:Static frame:Settings.Instance}, Path=ContentVerticalAlign, Mode=OneWay}">
-                <StackPanel x:Name="ContentStack" Style="{StaticResource ContentPanel}">
-                    <TextBlock Text="{Binding Path=MonitorManager.HardwareLimitedReason}" Visibility="{Binding Path=MonitorManager.HardwareLimited, Converter={StaticResource BoolToVisibility}}" Opacity="0.5" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10" Style="{StaticResource DataText}" />
-                    <ContentControl>
-                        <ContentControl.Style>
-                            <Style TargetType="{x:Type ContentControl}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Path=ShowMachineName, Mode=OneWay}" Value="True">
-                                        <Setter Property="Content">
-                                            <Setter.Value>
-                                                <StackPanel Style="{StaticResource HeaderPanel}">
-                                                    <Label Content="{Binding Path=MachineName, Mode=OneWay}" Style="{StaticResource AppTitle}" />
-                                                </StackPanel>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </ContentControl.Style>
-                    </ContentControl>
-                    
-                    <ContentControl>
-                        <ContentControl.Style>
-                            <Style TargetType="{x:Type ContentControl}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Path=ShowClock, Mode=OneWay}" Value="True">
-                                        <Setter Property="Content">
-                                            <Setter.Value>
-                                                <Border Style="{StaticResource GroupCard}">
-                                                <StackPanel Style="{StaticResource GroupPanel}">
-                                                    <StackPanel Style="{StaticResource MonitorTitle}">
-                                                        <Path Style="{StaticResource AppIcon}" Data="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 7v5l3 2"></Path>
-                                                        <Label Content="{x:Static frame:Resources.Time}" Style="{StaticResource AppTitle}" />
-                                                    </StackPanel>
-                                                    
-                                                    <StackPanel Style="{StaticResource MonitorPanel}">
-                                                        <Label Content="{Binding Path=Time, Mode=OneWay}" Style="{StaticResource AppTitle}" />
-                                                        <ContentControl>
-                                                            <ContentControl.Style>
-                                                                <Style TargetType="{x:Type ContentControl}">
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding Path=ShowDate, Mode=OneWay}" Value="True">
-                                                                            <Setter Property="Content">
-                                                                                <Setter.Value>
-                                                                                    <TextBlock Text="{Binding Path=Date, Mode=OneWay}" Margin="0,4,0,0" Style="{StaticResource AppText}" />
-                                                                                </Setter.Value>
-                                                                            </Setter>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </ContentControl.Style>
-                                                        </ContentControl>
-                                                    </StackPanel>
-                                                </StackPanel>
-                                                </Border>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </ContentControl.Style>
-                    </ContentControl>
+                <DataTemplate x:Key="ClassicPanelTemplate" DataType="{x:Type monitor:MonitorPanel}">
+                    <Border Style="{StaticResource GroupCard}">
+                        <StackPanel Style="{StaticResource GroupPanel}">
+                            <StackPanel Style="{StaticResource MonitorTitle}">
+                                <Path Data="{Binding Path=IconPath, Mode=OneWay}" Style="{StaticResource AppIcon}" />
+                                <Label Content="{Binding Path=Title, Mode=OneWay}" Style="{StaticResource AppTitle}" />
+                            </StackPanel>
 
-                    <ItemsControl DataContext="{Binding Path=MonitorManager, Mode=OneWay}" ItemsSource="{Binding Path=MonitorPanels, Mode=OneWay}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type monitor:MonitorPanel}">
-                                <Border Style="{StaticResource GroupCard}">
-                                <StackPanel Style="{StaticResource GroupPanel}">
-                                    <StackPanel Style="{StaticResource MonitorTitle}">
-                                        <Path Data="{Binding Path=IconPath, Mode=OneWay}" Style="{StaticResource AppIcon}" />
-                                        <Label Content="{Binding Path=Title, Mode=OneWay}" Style="{StaticResource AppTitle}" />
-                                    </StackPanel>
-                                    
-                                    <ItemsControl ItemsSource="{Binding Path=Monitors, Mode=OneWay}">
-                                        <ItemsControl.Resources>
-                                            <DataTemplate DataType="{x:Type monitor:BaseMonitor}">
-                                                <StackPanel Style="{StaticResource MonitorPanel}">
-                                                    <ContentControl>
-                                                        <ContentControl.Style>
-                                                            <Style TargetType="{x:Type ContentControl}">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding Path=ShowName, Mode=OneWay}" Value="True">
-                                                                        <Setter Property="Content">
-                                                                            <Setter.Value>
-                                                                                <TextBlock Text="{Binding Path=Name, Mode=OneWay}" Style="{StaticResource HardwareText}" />
-                                                                            </Setter.Value>
-                                                                        </Setter>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </ContentControl.Style>
-                                                    </ContentControl>
-                                                    
-                                                    <ItemsControl ItemsSource="{Binding Path=Metrics, Mode=OneWay}">
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate DataType="{x:Type monitor:iMetric}">
-                                                                <StackPanel Style="{StaticResource VerticalPanel}" Visibility="{Binding Path=IsVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                                                                    <DockPanel Style="{StaticResource MetricPanel}">
-                                                                        <TextBlock Text="{Binding Path=Label, Mode=OneWay, Converter={StaticResource MetricLabelConverter}}" Style="{StaticResource MetricLabel}" />
-                                                                        <TextBlock Text="{Binding Path=Text, Mode=OneWay}" Style="{StaticResource MetricValue}" />
-                                                                    </DockPanel>
-                                                                    <ProgressBar Value="{Binding Path=nValue, Mode=OneWay}" Style="{StaticResource AccentBar}" />
-                                                                </StackPanel>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <StackPanel Style="{StaticResource VerticalPanel}" />
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                    </ItemsControl>
-                                                </StackPanel>
-                                            </DataTemplate>
+                            <ItemsControl ItemsSource="{Binding Path=Monitors, Mode=OneWay}">
+                                <ItemsControl.Resources>
+                                    <DataTemplate DataType="{x:Type monitor:BaseMonitor}">
+                                        <StackPanel Style="{StaticResource MonitorPanel}">
+                                            <ContentControl>
+                                                <ContentControl.Style>
+                                                    <Style TargetType="{x:Type ContentControl}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Path=ShowName, Mode=OneWay}" Value="True">
+                                                                <Setter Property="Content">
+                                                                    <Setter.Value>
+                                                                        <TextBlock Text="{Binding Path=Name, Mode=OneWay}" Style="{StaticResource HardwareText}" />
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ContentControl.Style>
+                                            </ContentControl>
 
-                                            <DataTemplate DataType="{x:Type monitor:UsageMonitor}">
-                                                <StackPanel Style="{StaticResource MonitorPanel}">
-                                                    <DockPanel Margin="0,0,0,6" LastChildFill="True">
-                                                        <Button DockPanel.Dock="Right"
-                                                                                                                        Command="{Binding SignInCommand}"
-                                                                                                                        ToolTip="{x:Static frame:Resources.UsageSignInTooltip}"
-                                                                                                                        Visibility="{Binding SignInButtonVisibility}"
-                                                                                                                        Style="{StaticResource IconButton}"
-                                                                                                                        Width="20" Height="20" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                                                                                        MouseEnter="SignInButton_MouseEnter"
-                                                                                                                        MouseLeave="SignInButton_MouseLeave">
-                                                            <Path Width="12" Height="12" Data="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4 M10 17l5-5-5-5 M15 12H3" />
-                                                        </Button>
-                                                        <Path DockPanel.Dock="Left" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" Stretch="Uniform"
-                                                              Data="{Binding Path=IconGeometry, Mode=OneWay}" Fill="{Binding Path=IconBrush, Mode=OneWay}" Visibility="{Binding Path=IconVisibility, Mode=OneWay}" />
-                                                        <TextBlock Text="{Binding Path=Name, Mode=OneWay}" Style="{StaticResource HardwareText}" Margin="0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                    </DockPanel>
+                                            <ItemsControl ItemsSource="{Binding Path=Metrics, Mode=OneWay}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type monitor:iMetric}">
+                                                        <StackPanel Style="{StaticResource VerticalPanel}" Visibility="{Binding Path=IsVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                                            <DockPanel Style="{StaticResource MetricPanel}">
+                                                                <TextBlock Text="{Binding Path=Label, Mode=OneWay, Converter={StaticResource MetricLabelConverter}}" Style="{StaticResource MetricLabel}" />
+                                                                <TextBlock Text="{Binding Path=Text, Mode=OneWay}" Style="{StaticResource MetricValue}" />
+                                                            </DockPanel>
+                                                            <ProgressBar Value="{Binding Path=nValue, Mode=OneWay}" Style="{StaticResource AccentBar}" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Style="{StaticResource VerticalPanel}" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
 
-                                                    <TextBlock Text="{Binding Path=AccountText, Mode=OneWay}"
-                                                               Visibility="{Binding Path=AccountVisibility, Mode=OneWay}"
-                                                               ToolTip="{Binding Path=AccountText, Mode=OneWay}"
-                                                               TextWrapping="NoWrap"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               Opacity="0.6">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource AppText}">
-                                                                <Setter Property="Margin" Value="0,-3,0,5" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=TextAlign, Mode=OneWay}" Value="Right">
-                                                                        <Setter Property="TextAlignment" Value="Right" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
+                                    <DataTemplate DataType="{x:Type monitor:UsageMonitor}">
+                                        <StackPanel Style="{StaticResource MonitorPanel}">
+                                            <DockPanel Margin="0,0,0,6" LastChildFill="True">
+                                                <Button DockPanel.Dock="Right"
+                                                        Command="{Binding SignInCommand}"
+                                                        ToolTip="{x:Static frame:Resources.UsageSignInTooltip}"
+                                                        Visibility="{Binding SignInButtonVisibility}"
+                                                        Style="{StaticResource IconButton}"
+                                                        Width="20" Height="20" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                        MouseEnter="SignInButton_MouseEnter"
+                                                        MouseLeave="SignInButton_MouseLeave">
+                                                    <Path Width="12" Height="12" Data="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4 M10 17l5-5-5-5 M15 12H3" />
+                                                </Button>
+                                                <Path DockPanel.Dock="Left" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" Stretch="Uniform"
+                                                      Data="{Binding Path=IconGeometry, Mode=OneWay}" Fill="{Binding Path=IconBrush, Mode=OneWay}" Visibility="{Binding Path=IconVisibility, Mode=OneWay}" />
+                                                <TextBlock Text="{Binding Path=Name, Mode=OneWay}" Style="{StaticResource HardwareText}" Margin="0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
 
-                                                    <ItemsControl ItemsSource="{Binding Path=Metrics, Mode=OneWay}">
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate DataType="{x:Type monitor:UsageMetric}">
-                                                                <StackPanel Style="{StaticResource VerticalPanel}" Margin="0,0,0,4" Opacity="{Binding Path=RowOpacity, Mode=OneWay}">
-                                                                    <DockPanel Style="{StaticResource MetricPanel}">
-                                                                        <TextBlock Text="{Binding Path=Label, Mode=OneWay}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource MetricLabel}" />
-                                                                        <TextBlock Text="{Binding Path=Text, Mode=OneWay}" TextWrapping="NoWrap" Style="{StaticResource MetricValue}" />
-                                                                    </DockPanel>
-                                                                    <ProgressBar Value="{Binding Path=nValue, Mode=OneWay}" Style="{StaticResource AccentBar}" />
-                                                                    <TextBlock Text="{Binding Path=ResetText, Mode=OneWay}" TextWrapping="Wrap" Opacity="0.6">
+                                            <TextBlock Text="{Binding Path=AccountText, Mode=OneWay}"
+                                                       Visibility="{Binding Path=AccountVisibility, Mode=OneWay}"
+                                                       ToolTip="{Binding Path=AccountText, Mode=OneWay}"
+                                                       TextWrapping="NoWrap"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Opacity="0.6">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource AppText}">
+                                                        <Setter Property="Margin" Value="0,-3,0,5" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=TextAlign, Mode=OneWay}" Value="Right">
+                                                                <Setter Property="TextAlignment" Value="Right" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+
+                                            <ItemsControl ItemsSource="{Binding Path=Metrics, Mode=OneWay}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type monitor:UsageMetric}">
+                                                        <StackPanel Style="{StaticResource VerticalPanel}" Margin="0,0,0,4" Opacity="{Binding Path=RowOpacity, Mode=OneWay}">
+                                                            <DockPanel Style="{StaticResource MetricPanel}">
+                                                                <TextBlock Text="{Binding Path=Label, Mode=OneWay}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource MetricLabel}" />
+                                                                <TextBlock Text="{Binding Path=Text, Mode=OneWay}" TextWrapping="NoWrap" Style="{StaticResource MetricValue}" />
+                                                            </DockPanel>
+                                                            <ProgressBar Value="{Binding Path=nValue, Mode=OneWay}" Style="{StaticResource AccentBar}" />
+                                                            <TextBlock Text="{Binding Path=ResetText, Mode=OneWay}" TextWrapping="Wrap" Opacity="0.6">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource AppText}">
+                                                                        <Setter Property="Margin" Value="0,1,0,0" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Path=ResetText, Mode=OneWay}" Value="{x:Null}">
+                                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=TextAlign, Mode=OneWay}" Value="Right">
+                                                                                <Setter Property="TextAlignment" Value="Right" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Style="{StaticResource VerticalPanel}" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+
+                                    <DataTemplate DataType="{x:Type monitor:DeviceMonitor}">
+                                        <StackPanel Style="{StaticResource MonitorPanel}">
+                                            <ItemsControl ItemsSource="{Binding Path=Metrics, Mode=OneWay}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type monitor:DeviceMetric}">
+                                                        <StackPanel Style="{StaticResource VerticalPanel}"
+                                                                    Visibility="{Binding Path=IsVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                                                                    Opacity="{Binding Path=RowOpacity, Mode=OneWay}">
+                                                            <DockPanel Style="{StaticResource MetricPanel}">
+                                                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Path=KindGlyph, Mode=OneWay}"
+                                                                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                                               VerticalAlignment="Center"
+                                                                               Margin="0,0,5,0">
                                                                         <TextBlock.Style>
-                                                                            <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource AppText}">
-                                                                                <Setter Property="Margin" Value="0,1,0,0" />
+                                                                            <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource DataText}">
                                                                                 <Style.Triggers>
-                                                                                    <DataTrigger Binding="{Binding Path=ResetText, Mode=OneWay}" Value="{x:Null}">
-                                                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                                                    </DataTrigger>
-                                                                                    <DataTrigger Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=TextAlign, Mode=OneWay}" Value="Right">
-                                                                                        <Setter Property="TextAlignment" Value="Right" />
+                                                                                    <DataTrigger Binding="{Binding Path=IsAlert, Mode=OneWay}" Value="True">
+                                                                                        <Setter Property="Foreground" Value="{Binding Path=AlertColor, Mode=OneWay}" />
                                                                                     </DataTrigger>
                                                                                 </Style.Triggers>
                                                                             </Style>
                                                                         </TextBlock.Style>
                                                                     </TextBlock>
+                                                                    <TextBlock Text="{Binding Path=Label, Mode=OneWay}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource MetricLabel}" />
                                                                 </StackPanel>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <StackPanel Style="{StaticResource VerticalPanel}" />
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                    </ItemsControl>
-                                                </StackPanel>
-                                            </DataTemplate>
-
-                                            <DataTemplate DataType="{x:Type monitor:DeviceMonitor}">
-                                                <StackPanel Style="{StaticResource MonitorPanel}">
-                                                    <ItemsControl ItemsSource="{Binding Path=Metrics, Mode=OneWay}">
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate DataType="{x:Type monitor:DeviceMetric}">
-                                                                <StackPanel Style="{StaticResource VerticalPanel}"
-                                                                            Visibility="{Binding Path=IsVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
-                                                                            Opacity="{Binding Path=RowOpacity, Mode=OneWay}">
-                                                                    <DockPanel Style="{StaticResource MetricPanel}">
-                                                                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                                                                            <TextBlock Text="{Binding Path=KindGlyph, Mode=OneWay}"
-                                                                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                                                                       VerticalAlignment="Center"
-                                                                                       Margin="0,0,5,0">
-                                                                                <TextBlock.Style>
-                                                                                    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource DataText}">
-                                                                                        <Style.Triggers>
-                                                                                            <DataTrigger Binding="{Binding Path=IsAlert, Mode=OneWay}" Value="True">
-                                                                                                <Setter Property="Foreground" Value="{Binding Path=AlertColor, Mode=OneWay}" />
-                                                                                            </DataTrigger>
-                                                                                        </Style.Triggers>
-                                                                                    </Style>
-                                                                                </TextBlock.Style>
-                                                                            </TextBlock>
-                                                                            <TextBlock Text="{Binding Path=Label, Mode=OneWay}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource MetricLabel}" />
-                                                                        </StackPanel>
-                                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                                            <StackPanel.Style>
-                                                                                <Style TargetType="{x:Type StackPanel}">
-                                                                                    <Setter Property="DockPanel.Dock" Value="Left" />
-                                                                                    <Style.Triggers>
-                                                                                        <DataTrigger Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=TextAlign, Mode=OneWay}" Value="Right">
-                                                                                            <Setter Property="DockPanel.Dock" Value="Right" />
-                                                                                        </DataTrigger>
-                                                                                    </Style.Triggers>
-                                                                                </Style>
-                                                                            </StackPanel.Style>
-                                                                            <TextBlock Text="&#xE945;"
-                                                                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                                                                       VerticalAlignment="Center"
-                                                                                       Margin="0,0,2,0"
-                                                                                       Visibility="{Binding Path=IsCharging, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                                                                                <TextBlock.Style>
-                                                                                    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource DataText}">
-                                                                                        <Style.Triggers>
-                                                                                            <DataTrigger Binding="{Binding Path=IsAlert, Mode=OneWay}" Value="True">
-                                                                                                <Setter Property="Foreground" Value="{Binding Path=AlertColor, Mode=OneWay}" />
-                                                                                            </DataTrigger>
-                                                                                        </Style.Triggers>
-                                                                                    </Style>
-                                                                                </TextBlock.Style>
-                                                                            </TextBlock>
-                                                                            <TextBlock Text="{Binding Path=Text, Mode=OneWay}" TextWrapping="NoWrap" Style="{StaticResource MetricValue}" />
-                                                                        </StackPanel>
-                                                                    </DockPanel>
-                                                                    <ProgressBar Value="{Binding Path=nValue, Mode=OneWay}" Style="{StaticResource AccentBar}" />
+                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <StackPanel.Style>
+                                                                        <Style TargetType="{x:Type StackPanel}">
+                                                                            <Setter Property="DockPanel.Dock" Value="Left" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=TextAlign, Mode=OneWay}" Value="Right">
+                                                                                    <Setter Property="DockPanel.Dock" Value="Right" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </StackPanel.Style>
+                                                                    <TextBlock Text="&#xE945;"
+                                                                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                                               VerticalAlignment="Center"
+                                                                               Margin="0,0,2,0"
+                                                                               Visibility="{Binding Path=IsCharging, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource DataText}">
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding Path=IsAlert, Mode=OneWay}" Value="True">
+                                                                                        <Setter Property="Foreground" Value="{Binding Path=AlertColor, Mode=OneWay}" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                    <TextBlock Text="{Binding Path=Text, Mode=OneWay}" TextWrapping="NoWrap" Style="{StaticResource MetricValue}" />
                                                                 </StackPanel>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <StackPanel Style="{StaticResource VerticalPanel}" />
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                    </ItemsControl>
-                                                </StackPanel>
-                                            </DataTemplate>
+                                                            </DockPanel>
+                                                            <ProgressBar Value="{Binding Path=nValue, Mode=OneWay}" Style="{StaticResource AccentBar}" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Style="{StaticResource VerticalPanel}" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
 
-                                            <DataTemplate DataType="{x:Type monitor:DriveMonitor}">
-                                                <StackPanel Style="{StaticResource MonitorPanel}">
-                                                    <ContentControl>
-                                                        <ContentControl.Style>
-                                                            <Style TargetType="{x:Type ContentControl}">
+                                    <DataTemplate DataType="{x:Type monitor:DriveMonitor}">
+                                        <StackPanel Style="{StaticResource MonitorPanel}">
+                                            <ContentControl>
+                                                <ContentControl.Style>
+                                                    <Style TargetType="{x:Type ContentControl}">
+                                                        <Setter Property="Content">
+                                                            <Setter.Value>
+                                                                <TextBlock Text="{Binding Path=Name, Mode=OneWay}" Style="{StaticResource DataText}" />
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Path=Status, Mode=OneWay}" Value="LoadBarStacked">
                                                                 <Setter Property="Content">
                                                                     <Setter.Value>
-                                                                        <TextBlock Text="{Binding Path=Name, Mode=OneWay}" Style="{StaticResource DataText}" />
+                                                                        <StackPanel Style="{StaticResource VerticalPanel}">
+                                                                            <TextBlock Text="{Binding Path=Name, Mode=OneWay}" Style="{StaticResource DataText}" />
+                                                                            <ProgressBar DataContext="{Binding Path=LoadMetric}" Value="{Binding Path=Value, Mode=OneWay}" Style="{StaticResource DriveProgress}" />
+                                                                        </StackPanel>
                                                                     </Setter.Value>
                                                                 </Setter>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding Path=Status, Mode=OneWay}" Value="LoadBarStacked">
-                                                                        <Setter Property="Content">
-                                                                            <Setter.Value>
-                                                                                <StackPanel Style="{StaticResource VerticalPanel}">
-                                                                                    <TextBlock Text="{Binding Path=Name, Mode=OneWay}" Style="{StaticResource DataText}" />
-                                                                                    <ProgressBar DataContext="{Binding Path=LoadMetric}" Value="{Binding Path=Value, Mode=OneWay}" Style="{StaticResource DriveProgress}" />
-                                                                                </StackPanel>
-                                                                            </Setter.Value>
-                                                                        </Setter>
-                                                                    </DataTrigger>
-                                                                    
-                                                                    <DataTrigger Binding="{Binding Path=Status, Mode=OneWay}" Value="LoadBarInline">
-                                                                        <Setter Property="Content">
-                                                                            <Setter.Value>
-                                                                                <StackPanel Orientation="Horizontal">
-                                                                                    <TextBlock Text="{Binding Path=Name, Mode=OneWay}" Width="{Binding Source={x:Static frame:Settings.Instance}, Path=FontSetting.FontSize, Mode=OneWay}" Style="{StaticResource DataText}" />
-                                                                                    <ProgressBar DataContext="{Binding Path=LoadMetric}" Value="{Binding Path=Value, Mode=OneWay}" Margin="8,2,0,0" Width="{Binding Source={x:Static frame:Settings.Instance}, Path=FontSetting.BarWidth, Mode=OneWay}" Style="{StaticResource DriveProgress}" />
-                                                                                </StackPanel>
-                                                                            </Setter.Value>
-                                                                        </Setter>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </ContentControl.Style>
-                                                    </ContentControl>
+                                                            </DataTrigger>
 
-                                                    <ItemsControl ItemsSource="{Binding Path=DriveMetrics, Mode=OneWay}">
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate DataType="{x:Type monitor:iMetric}">
-                                                                <StackPanel Style="{StaticResource VerticalPanel}">
-                                                                    <DockPanel Style="{StaticResource MetricPanel}">
-                                                                        <TextBlock Text="{Binding Path=Label, Mode=OneWay, Converter={StaticResource MetricLabelConverter}}" Style="{StaticResource MetricLabel}" />
-                                                                        <TextBlock Text="{Binding Path=Text, Mode=OneWay}" Style="{StaticResource MetricValue}" />
-                                                                    </DockPanel>
-                                                                    <ProgressBar Value="{Binding Path=nValue, Mode=OneWay}" Style="{StaticResource AccentBar}" />
-                                                                </StackPanel>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <StackPanel Style="{StaticResource VerticalPanel}" />
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                    </ItemsControl>
+                                                            <DataTrigger Binding="{Binding Path=Status, Mode=OneWay}" Value="LoadBarInline">
+                                                                <Setter Property="Content">
+                                                                    <Setter.Value>
+                                                                        <StackPanel Orientation="Horizontal">
+                                                                            <TextBlock Text="{Binding Path=Name, Mode=OneWay}" Width="{Binding Source={x:Static frame:Settings.Instance}, Path=FontSetting.FontSize, Mode=OneWay}" Style="{StaticResource DataText}" />
+                                                                            <ProgressBar DataContext="{Binding Path=LoadMetric}" Value="{Binding Path=Value, Mode=OneWay}" Margin="8,2,0,0" Width="{Binding Source={x:Static frame:Settings.Instance}, Path=FontSetting.BarWidth, Mode=OneWay}" Style="{StaticResource DriveProgress}" />
+                                                                        </StackPanel>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ContentControl.Style>
+                                            </ContentControl>
+
+                                            <ItemsControl ItemsSource="{Binding Path=DriveMetrics, Mode=OneWay}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type monitor:iMetric}">
+                                                        <StackPanel Style="{StaticResource VerticalPanel}">
+                                                            <DockPanel Style="{StaticResource MetricPanel}">
+                                                                <TextBlock Text="{Binding Path=Label, Mode=OneWay, Converter={StaticResource MetricLabelConverter}}" Style="{StaticResource MetricLabel}" />
+                                                                <TextBlock Text="{Binding Path=Text, Mode=OneWay}" Style="{StaticResource MetricValue}" />
+                                                            </DockPanel>
+                                                            <ProgressBar Value="{Binding Path=nValue, Mode=OneWay}" Style="{StaticResource AccentBar}" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Style="{StaticResource VerticalPanel}" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.Resources>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Style="{StaticResource VerticalPanel}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+
+                <!-- ================= MODERN TEMPLATES (DOCS/INDEX.HTML SPEC) ================= -->
+                <DataTemplate x:Key="ModernMachineNameTemplate">
+                    <TextBlock Text="{Binding Path=MachineName, Mode=OneWay}"
+                               Style="{StaticResource ModernDimBodyText}"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Margin="0,0,0,2" />
+                </DataTemplate>
+
+                <DataTemplate x:Key="ModernClockTemplate">
+                    <StackPanel Orientation="Vertical" Margin="0,2,0,6" HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding Path=ModernTime, Mode=OneWay}" Style="{StaticResource ModernClockTimeText}" />
+                        <TextBlock Text="{Binding Path=Date, Mode=OneWay}"
+                                   Style="{StaticResource ModernClockDateText}"
+                                   Visibility="{Binding Path=ShowDate, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </DataTemplate>
+
+                <DataTemplate x:Key="ModernMetricRowTemplate" DataType="{x:Type monitor:iMetric}">
+                    <StackPanel Orientation="Vertical" Visibility="{Binding Path=IsVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                        <Grid MinHeight="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding Path=Label, Mode=OneWay}" Style="{StaticResource ModernMetricLabel}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Path=ModernText, Mode=OneWay}" Style="{StaticResource ModernMetricValue}" />
+                        </Grid>
+                        <local:ModernBar Margin="0,1,0,3"
+                                         BarHeight="4"
+                                         Value="{Binding Path=BarPercent, Mode=OneWay}"
+                                         AlertThreshold="{Binding Path=AlertThreshold, Mode=OneWay}"
+                                         TrackBrush="{Binding Source={x:Static frame:Settings.Instance}, Path=ModernBarTrackBrush, Mode=OneWay}"
+                                         AccentBrush="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentColor, Mode=OneWay}"
+                                         Visibility="{Binding Path=HasBar, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </DataTemplate>
+
+                <DataTemplate x:Key="ModernPanelTemplate" DataType="{x:Type monitor:MonitorPanel}">
+                    <Grid Margin="0,0,0,5">
+                        <Border Background="{Binding Source={x:Static frame:Settings.Instance}, Path=ModernCardBackgroundBrush, Mode=OneWay}"
+                                BorderBrush="{Binding Source={x:Static frame:Settings.Instance}, Path=ModernCardBorderBrush, Mode=OneWay}"
+                                BorderThickness="1"
+                                CornerRadius="9"
+                                Padding="11,5,9,5">
+                            <StackPanel Orientation="Vertical">
+                                <!-- Section header: 14px accent icon + UPPERCASE 12px SemiBold tracked title + right-aligned 11px dim headline -->
+                                <Grid Margin="0,0,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Path Grid.Column="0"
+                                          Width="{Binding Source={x:Static frame:Settings.Instance}, Path=FontSetting.ModernHeaderIconSize, Mode=OneWay}"
+                                          Height="{Binding Source={x:Static frame:Settings.Instance}, Path=FontSetting.ModernHeaderIconSize, Mode=OneWay}"
+                                          Margin="0,0,6,0"
+                                          VerticalAlignment="Center"
+                                          Stretch="Uniform"
+                                          Data="{Binding Path=ModernIconGeometry, Mode=OneWay}"
+                                          Fill="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentColor, Mode=OneWay}" />
+                                    <local:SpacedTextBlock Grid.Column="1"
+                                                           Text="{Binding Path=Title, Mode=OneWay}"
+                                                           IsUppercase="True"
+                                                           LetterSpacingEm="0.06"
+                                                           VerticalAlignment="Center"
+                                                           FontFamily="{Binding Source={x:Static frame:Settings.Instance}, Path=ModernFontFamily, Mode=OneWay}"
+                                                           FontSize="{Binding Source={x:Static frame:Settings.Instance}, Path=FontSetting.ModernBodyFontSize, Mode=OneWay}"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{Binding Source={x:Static frame:Settings.Instance}, Path=FontColor, Mode=OneWay}"
+                                                           Effect="{Binding Source={x:Static frame:Settings.Instance}, Path=ModernTextEffect, Mode=OneWay}" />
+                                    <TextBlock Grid.Column="2"
+                                               Margin="6,0,0,0"
+                                               DataContext="{Binding Path=HeadlineMetric, Mode=OneWay}"
+                                               Text="{Binding Path=Text, Mode=OneWay}"
+                                               Style="{StaticResource ModernHeadlineMetricText}"
+                                               Visibility="{Binding DataContext.HasHeadlineMetric, RelativeSource={RelativeSource AncestorType=Grid}, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Grid.Column="2"
+                                               Margin="6,0,0,0"
+                                               Text="{Binding Path=StaticHeadlineText, Mode=OneWay}"
+                                               Style="{StaticResource ModernHeadlineText}"
+                                               Visibility="{Binding Path=HasStaticHeadline, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding Path=Monitors, Mode=OneWay}">
+                                    <ItemsControl.Resources>
+                                        <DataTemplate DataType="{x:Type monitor:BaseMonitor}">
+                                            <StackPanel Orientation="Vertical">
+                                                <TextBlock Text="{Binding Path=ModernSubtitle, Mode=OneWay}"
+                                                           Style="{StaticResource ModernHwText}"
+                                                           Visibility="{Binding Path=ShowName, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                                <ItemsControl ItemsSource="{Binding Path=ModernMetrics, Mode=OneWay}"
+                                                              ItemTemplate="{StaticResource ModernMetricRowTemplate}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Vertical" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+
+                                        <!-- Fans: motherboard name is already in the section headline, so no duplicate .hw line -->
+                                        <DataTemplate DataType="{x:Type monitor:FanMonitor}">
+                                            <ItemsControl ItemsSource="{Binding Path=Metrics, Mode=OneWay}"
+                                                          ItemTemplate="{StaticResource ModernMetricRowTemplate}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Vertical" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </DataTemplate>
+
+                                        <!-- Drives: single row "C: Drive Name   38%" + 4px rounded bar + any extra metrics -->
+                                        <DataTemplate DataType="{x:Type monitor:DriveMonitor}">
+                                            <StackPanel Orientation="Vertical">
+                                                <StackPanel Orientation="Vertical" Visibility="{Binding Path=HasModernDriveBar, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                                    <Grid MinHeight="16">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="6" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding Path=Name, Mode=OneWay}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource ModernDimBodyText}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Path=LoadMetric.IsAlert, Mode=OneWay}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{Binding Path=LoadMetric.AlertColor, Mode=OneWay}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <TextBlock Grid.Column="2" DataContext="{Binding Path=LoadMetric, Mode=OneWay}" Text="{Binding Path=Text, Mode=OneWay}" Style="{StaticResource ModernMetricValue}" />
+                                                    </Grid>
+                                                    <local:ModernBar DataContext="{Binding Path=LoadMetric, Mode=OneWay}"
+                                                                     Margin="0,1,0,3"
+                                                                     BarHeight="4"
+                                                                     Value="{Binding Path=BarPercent, Mode=OneWay}"
+                                                                     AlertThreshold="{Binding Path=AlertThreshold, Mode=OneWay}"
+                                                                     TrackBrush="{Binding Source={x:Static frame:Settings.Instance}, Path=ModernBarTrackBrush, Mode=OneWay}"
+                                                                     AccentBrush="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentColor, Mode=OneWay}" />
                                                 </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.Resources>
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Style="{StaticResource VerticalPanel}" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                    </ItemsControl>
-                                </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Style="{StaticResource VerticalPanel}" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-        </DockPanel>
-    </Grid>
+
+                                                <TextBlock Text="{Binding Path=Name, Mode=OneWay}"
+                                                           Style="{StaticResource ModernHwText}"
+                                                           Visibility="{Binding Path=HasModernDriveBar, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+
+                                                <ItemsControl ItemsSource="{Binding Path=ModernExtraMetrics, Mode=OneWay}"
+                                                              ItemTemplate="{StaticResource ModernMetricRowTemplate}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Vertical" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+
+                                        <!-- Network: download and upload on ONE row ("↓ 842 Mb/s   ↑ 96 Mb/s") -->
+                                        <DataTemplate DataType="{x:Type monitor:NetworkMonitor}">
+                                            <StackPanel Orientation="Vertical">
+                                                <TextBlock Text="{Binding Path=Name, Mode=OneWay}"
+                                                           Style="{StaticResource ModernHwText}"
+                                                           Visibility="{Binding Path=ShowName, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                                <DockPanel MinHeight="17"
+                                                           LastChildFill="False"
+                                                           Visibility="{Binding Path=HasThroughputRow, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                                    <StackPanel DockPanel.Dock="Left"
+                                                                Orientation="Horizontal"
+                                                                VerticalAlignment="Center"
+                                                                Visibility="{Binding Path=HasInMetric, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                                        <TextBlock Text="&#x2193; " Style="{StaticResource ModernDimBodyText}" />
+                                                        <TextBlock DataContext="{Binding Path=InMetric, Mode=OneWay}" Text="{Binding Path=Text, Mode=OneWay}" Style="{StaticResource ModernMetricValue}" />
+                                                    </StackPanel>
+                                                    <StackPanel DockPanel.Dock="Right"
+                                                                Orientation="Horizontal"
+                                                                VerticalAlignment="Center"
+                                                                Visibility="{Binding Path=HasOutMetric, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                                        <TextBlock Text="&#x2191; " Style="{StaticResource ModernDimBodyText}" />
+                                                        <TextBlock DataContext="{Binding Path=OutMetric, Mode=OneWay}" Text="{Binding Path=Text, Mode=OneWay}" Style="{StaticResource ModernMetricValue}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <ItemsControl ItemsSource="{Binding Path=NonThroughputMetrics, Mode=OneWay}"
+                                                              ItemTemplate="{StaticResource ModernMetricRowTemplate}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Vertical" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+
+                                        <!-- AI usage: 18px rounded-5px badge + name/plan + first quota %, indented 25px sub-rows -->
+                                        <DataTemplate DataType="{x:Type monitor:UsageMonitor}">
+                                            <StackPanel Orientation="Vertical" Margin="0,3,0,0" Opacity="{Binding Path=ProviderOpacity, Mode=OneWay}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0"
+                                                            Width="18" Height="18"
+                                                            CornerRadius="5"
+                                                            Margin="0,0,7,0"
+                                                            VerticalAlignment="Center"
+                                                            Background="{Binding Path=BadgeBackground, Mode=OneWay}"
+                                                            Visibility="{Binding Path=IconVisibility, Mode=OneWay}">
+                                                        <Path Width="11" Height="11"
+                                                              Stretch="Uniform"
+                                                              HorizontalAlignment="Center"
+                                                              VerticalAlignment="Center"
+                                                              Data="{Binding Path=IconGeometry, Mode=OneWay}"
+                                                              Fill="{Binding Path=BadgeForeground, Mode=OneWay}" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Path=ProviderName, Mode=OneWay}"
+                                                                   Style="{StaticResource ModernBaseText}"
+                                                                   FontWeight="SemiBold"
+                                                                   TextWrapping="NoWrap" />
+                                                        <TextBlock Text="{Binding Path=PlanName, Mode=OneWay}"
+                                                                   Style="{StaticResource ModernSubDimText}"
+                                                                   Margin="4,0,0,0"
+                                                                   TextWrapping="NoWrap"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Visibility="{Binding Path=HasPlanName, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                        <TextBlock Text="{Binding Path=HeadlinePercentText, Mode=OneWay}"
+                                                                   Style="{StaticResource ModernUsageHeadlineValue}" />
+                                                        <Button Command="{Binding SignInCommand}"
+                                                                ToolTip="{x:Static frame:Resources.UsageSignInTooltip}"
+                                                                Visibility="{Binding SignInButtonVisibility}"
+                                                                Style="{StaticResource IconButton}"
+                                                                Width="18" Height="18" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                                MouseEnter="SignInButton_MouseEnter"
+                                                                MouseLeave="SignInButton_MouseLeave">
+                                                            <Path Width="11" Height="11" Data="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4 M10 17l5-5-5-5 M15 12H3" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <TextBlock Text="{Binding Path=AccountText, Mode=OneWay}"
+                                                           Visibility="{Binding Path=AccountVisibility, Mode=OneWay}"
+                                                           ToolTip="{Binding Path=AccountText, Mode=OneWay}"
+                                                           Margin="25,0,0,1"
+                                                           TextWrapping="NoWrap"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Style="{StaticResource ModernSubDimText}" />
+
+                                                <ItemsControl ItemsSource="{Binding Path=Metrics, Mode=OneWay}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="{x:Type monitor:UsageMetric}">
+                                                            <StackPanel Orientation="Vertical" Opacity="{Binding Path=RowOpacity, Mode=OneWay}">
+                                                                <Grid Margin="25,0,0,0"
+                                                                      MinHeight="13.5"
+                                                                      Visibility="{Binding Path=HasUsageValue, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="48" />
+                                                                        <ColumnDefinition Width="6" />
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="6" />
+                                                                        <ColumnDefinition Width="54" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Grid.Column="0"
+                                                                               Text="{Binding Path=Label, Mode=OneWay}"
+                                                                               Style="{StaticResource ModernSubDimText}"
+                                                                               TextWrapping="NoWrap"
+                                                                               TextTrimming="CharacterEllipsis" />
+                                                                    <local:ModernBar Grid.Column="2"
+                                                                                     BarHeight="4"
+                                                                                     VerticalAlignment="Center"
+                                                                                     Value="{Binding Path=BarPercent, Mode=OneWay}"
+                                                                                     AlertThreshold="{Binding Path=AlertThreshold, Mode=OneWay}"
+                                                                                     TrackBrush="{Binding Source={x:Static frame:Settings.Instance}, Path=ModernBarTrackBrush, Mode=OneWay}"
+                                                                                     AccentBrush="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentColor, Mode=OneWay}" />
+                                                                    <TextBlock Grid.Column="4"
+                                                                               Text="{Binding Path=ShortResetText, Mode=OneWay}"
+                                                                               Style="{StaticResource ModernSubDimText}"
+                                                                               HorizontalAlignment="Right"
+                                                                               TextAlignment="Right"
+                                                                               Typography.NumeralAlignment="Tabular"
+                                                                               TextWrapping="NoWrap" />
+                                                                </Grid>
+
+                                                                <TextBlock Text="{Binding Path=StaleNoteText, Mode=OneWay}"
+                                                                           Margin="25,0,0,1"
+                                                                           Style="{StaticResource ModernSubDimText}"
+                                                                           TextWrapping="NoWrap"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           Visibility="{Binding Path=HasStaleNote, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+
+                                                                <TextBlock Text="{Binding Path=Text, Mode=OneWay}"
+                                                                           Margin="25,1,0,1"
+                                                                           Style="{StaticResource ModernSubDimText}"
+                                                                           TextWrapping="Wrap"
+                                                                           Visibility="{Binding Path=HasUsageValue, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Vertical" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+
+                                        <!-- Devices: 15px dim glyph + ellipsis name + bold % + #7FE08A lightning when charging -->
+                                        <DataTemplate DataType="{x:Type monitor:DeviceMonitor}">
+                                            <ItemsControl ItemsSource="{Binding Path=Metrics, Mode=OneWay}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type monitor:DeviceMetric}">
+                                                        <Grid MinHeight="17.5"
+                                                              Visibility="{Binding Path=IsVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                                                              Opacity="{Binding Path=RowOpacity, Mode=OneWay}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="16" />
+                                                                <ColumnDefinition Width="7" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="6" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Grid.Column="0" Text="{Binding Path=KindGlyph, Mode=OneWay}" Style="{StaticResource ModernDeviceGlyph}" />
+                                                            <TextBlock Grid.Column="2" Text="{Binding Path=Label, Mode=OneWay}" Style="{StaticResource ModernDeviceName}" />
+                                                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Path=Text, Mode=OneWay}" Style="{StaticResource ModernDevicePercent}" />
+                                                                <TextBlock Text="&#xE945;"
+                                                                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                                           FontSize="11"
+                                                                           Foreground="#7FE08A"
+                                                                           Effect="{Binding Source={x:Static frame:Settings.Instance}, Path=ModernTextEffect, Mode=OneWay}"
+                                                                           Margin="3,0,0,0"
+                                                                           VerticalAlignment="Center"
+                                                                           Visibility="{Binding Path=IsCharging, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Vertical" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                            </ItemsControl>
+                                        </DataTemplate>
+                                    </ItemsControl.Resources>
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Vertical" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 3px accent bar on left edge, inset 9px top and bottom, radius 2 -->
+                        <Border Width="3"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Stretch"
+                                Margin="0,9,0,9"
+                                CornerRadius="2"
+                                Background="{Binding Source={x:Static frame:Settings.Instance}, Path=AccentColor, Mode=OneWay}"
+                                Visibility="{Binding Source={x:Static frame:Settings.Instance}, Path=ShowAccentBars, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+                </DataTemplate>
+
+                <local:SidebarThemeTemplateSelector x:Key="MachineNameTemplateSelector"
+                                                    ClassicTemplate="{StaticResource ClassicMachineNameTemplate}"
+                                                    ModernTemplate="{StaticResource ModernMachineNameTemplate}" />
+                <local:SidebarThemeTemplateSelector x:Key="ClockTemplateSelector"
+                                                    ClassicTemplate="{StaticResource ClassicClockTemplate}"
+                                                    ModernTemplate="{StaticResource ModernClockTemplate}" />
+                <local:SidebarThemeTemplateSelector x:Key="PanelTemplateSelector"
+                                                    ClassicTemplate="{StaticResource ClassicPanelTemplate}"
+                                                    ModernTemplate="{StaticResource ModernPanelTemplate}" />
+            </ResourceDictionary>
+        </win:AppBarWindow.Resources>
+
+        <Grid x:Name="LayoutRoot">
+            <!-- Background layer: solid tint, or (glass mode) an invisible fill over the real
+                 Windows acrylic blur that the window itself provides -->
+            <Border x:Name="BackgroundBorder" />
+
+            <!-- Loading indicator: shown only while the sidebar initializes/reloads. Uses the same
+                 bar as the drive-usage bars, in the user's selected font colour. -->
+            <StackPanel x:Name="SkeletonPanel" VerticalAlignment="Top" Margin="16,22,16,0">
+                <TextBlock Text="{x:Static frame:Resources.UsageLoading}"
+                           Foreground="{Binding Source={x:Static frame:Settings.Instance}, Path=FontColor, Mode=OneWay}"
+                           Opacity="0.85" />
+                <ProgressBar x:Name="LoadBar" Style="{StaticResource DriveProgress}"
+                             Width="Auto" HorizontalAlignment="Stretch" Margin="0,8,0,0" Value="0" />
+            </StackPanel>
+
+            <DockPanel x:Name="MainContent" Style="{StaticResource MainPanel}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel x:Name="WindowControls" Panel.ZIndex="10">
+                        <StackPanel.Style>
+                            <Style TargetType="{x:Type StackPanel}" BasedOn="{StaticResource MenuBar}">
+                                <Setter Property="Grid.Row" Value="0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=SidebarTheme, Mode=OneWay}" Value="Modern">
+                                        <Setter Property="Grid.Row" Value="1" />
+                                        <Setter Property="Margin" Value="0,6,8,0" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <Button Click="GraphButton_Click" Style="{StaticResource MenuButton}">
+                            <Path Width="12" Height="12" Data="M3 3v18h18 M7 15l4-5 3 3 5-7" />
+                        </Button>
+
+                        <Button Click="SettingsButton_Click" Style="{StaticResource MenuButton}">
+                            <Path Width="12" Height="12" Data="M21 4h-7 M10 4H3 M21 12h-9 M8 12H3 M21 20h-5 M12 20H3 M14 2v4 M8 10v4 M16 18v4" />
+                        </Button>
+
+                        <Button Click="CloseButton_Click" Style="{StaticResource MenuButton}">
+                            <Path Width="12" Height="12" Data="M18 6 6 18 M6 6l12 12" />
+                        </Button>
+                    </StackPanel>
+
+                    <!-- No scrolling and no local scaling here: when content would overflow
+                         the screen, Sidebar.xaml.cs measures it and writes the scale needed
+                         to fit into the real UIScale setting (Advanced tab), which the
+                         window already knows how to apply to everything, sidebar-wide. -->
+                    <Border x:Name="ContentBorder" Grid.Row="1" VerticalAlignment="{Binding Source={x:Static frame:Settings.Instance}, Path=ContentVerticalAlign, Mode=OneWay}">
+                        <Border.Style>
+                            <Style TargetType="{x:Type Border}">
+                                <Setter Property="Margin" Value="5,15" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=SidebarTheme, Mode=OneWay}" Value="Modern">
+                                        <Setter Property="Margin" Value="12,8,12,8" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel x:Name="ContentStack">
+                            <StackPanel.Style>
+                                <Style TargetType="{x:Type StackPanel}" BasedOn="{StaticResource ContentPanel}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Source={x:Static frame:Settings.Instance}, Path=SidebarTheme, Mode=OneWay}" Value="Modern">
+                                            <Setter Property="Margin" Value="0" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+
+                            <TextBlock Text="{Binding Path=MonitorManager.HardwareLimitedReason}" Visibility="{Binding Path=MonitorManager.HardwareLimited, Converter={StaticResource BoolToVisibility}}" Opacity="0.5" TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,10" Style="{StaticResource DataText}" />
+
+                            <ContentControl Content="{Binding}"
+                                            ContentTemplateSelector="{StaticResource MachineNameTemplateSelector}"
+                                            Visibility="{Binding Path=ShowMachineName, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+
+                            <ContentControl Content="{Binding}"
+                                            ContentTemplateSelector="{StaticResource ClockTemplateSelector}"
+                                            Visibility="{Binding Path=ShowClock, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+
+                            <ItemsControl DataContext="{Binding Path=MonitorManager, Mode=OneWay}"
+                                          ItemsSource="{Binding Path=MonitorPanels, Mode=OneWay}"
+                                          ItemTemplateSelector="{StaticResource PanelTemplateSelector}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Style="{StaticResource VerticalPanel}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </DockPanel>
+        </Grid>
 </win:AppBarWindow>

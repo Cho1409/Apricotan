@@ -139,24 +139,29 @@ namespace SidebarDiagnostics.Monitoring
         public const string IconPathData = "M7 7l10 10-5 5V2l5 5L7 17";
 
         private readonly DeviceMetric[] _deviceMetrics;
+        private readonly bool _subscribed;
         private bool _disposed;
 
-        public DeviceMonitor(DeviceMetric[] metrics)
+        public DeviceMonitor(DeviceMetric[] metrics, bool subscribeToService = true)
             : base("Devices", Resources.Devices, showName: false)
         {
             _deviceMetrics = metrics ?? Array.Empty<DeviceMetric>();
             Metrics = _deviceMetrics.Cast<iMetric>().ToArray();
+            _subscribed = subscribeToService;
 
-            ApplySnapshot(DeviceBatteryService.Instance.GetSnapshot());
-            DeviceBatteryService.Instance.DevicesUpdated += OnDevicesUpdated;
-            DeviceBatteryService.Instance.SetPanelVisible(true);
+            if (subscribeToService)
+            {
+                ApplySnapshot(DeviceBatteryService.Instance.GetSnapshot());
+                DeviceBatteryService.Instance.DevicesUpdated += OnDevicesUpdated;
+                DeviceBatteryService.Instance.SetPanelVisible(true);
+            }
         }
 
         protected override void Dispose(bool disposing)
         {
             if (!_disposed)
             {
-                if (disposing)
+                if (disposing && _subscribed)
                 {
                     DeviceBatteryService.Instance.DevicesUpdated -= OnDevicesUpdated;
                     DeviceBatteryService.Instance.SetPanelVisible(false);
@@ -170,7 +175,10 @@ namespace SidebarDiagnostics.Monitoring
 
         public override void Update()
         {
-            ApplySnapshot(DeviceBatteryService.Instance.GetSnapshot());
+            if (_subscribed)
+            {
+                ApplySnapshot(DeviceBatteryService.Instance.GetSnapshot());
+            }
         }
 
         private void OnDevicesUpdated(IReadOnlyList<DeviceBatteryReading> snapshot)

@@ -164,7 +164,27 @@
                     <StackPanel Style="{StaticResource PageBody}">
                         <TextBlock Text="{x:Static frame:Resources.SettingsAdvancedTab}" Style="{StaticResource PageTitle}" />
 
-                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupPosition}" Style="{StaticResource GroupHeader}" Margin="2,0,0,8" />
+                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupAppearance}" Style="{StaticResource GroupHeader}" Margin="2,0,0,8" />
+                        <local:SettingRow Icon="&#xE771;" Header="{x:Static frame:Resources.SettingsUiThemeHeader}" Description="{x:Static frame:Resources.SettingsUiThemeDesc}">
+                            <Border Background="#0A000000" CornerRadius="6" Padding="2">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="SidebarTheme" Content="{x:Static frame:Resources.SettingsUiThemeClassic}" IsChecked="{Binding Path=IsThemeClassic, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="SidebarTheme" Content="{x:Static frame:Resources.SettingsUiThemeModern}" IsChecked="{Binding Path=IsThemeModern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Border>
+                        </local:SettingRow>
+                        <local:SettingRow Icon="&#xE790;" Header="{x:Static frame:Resources.SettingsUiThemeStyleHeader}" Description="{x:Static frame:Resources.SettingsUiThemeStyleDesc}" Visibility="{Binding Path=IsThemeModern, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                            <Border Background="#0A000000" CornerRadius="6" Padding="2">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleFrostedGlass}" IsChecked="{Binding Path=IsStyleFrostedGlass, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleSolid}" IsChecked="{Binding Path=IsStyleSolid, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleTransparent}" IsChecked="{Binding Path=IsStyleTransparent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="ThemeStyle" Content="{x:Static frame:Resources.SettingsUiStyleLight}" IsChecked="{Binding Path=IsStyleLight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Border>
+                        </local:SettingRow>
+
+                        <TextBlock Text="{x:Static frame:Resources.SettingsUiGroupPosition}" Style="{StaticResource GroupHeader}" />
                         <local:SettingRow Icon="&#xE7F4;" Header="{x:Static frame:Resources.SettingsScreen}" Description="{x:Static frame:Resources.SettingsScreenTooltip}">
                             <ComboBox Width="220" ItemsSource="{Binding Path=ScreenItems, Mode=OneWay}" DisplayMemberPath="Text" SelectedValuePath="Index" SelectedValue="{Binding Path=ScreenIndex, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         </local:SettingRow>
