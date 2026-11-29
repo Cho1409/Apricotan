@@ -4,62 +4,335 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SideMon - Claude Code, Codex &amp; Gemini usage limits on your Windows desktop</title>
-<meta name="description" content="Free, open-source Windows 11/10 sidebar that shows your Claude Code, OpenAI Codex, Gemini, GitHub Copilot, Cursor and Grok usage limits and reset times, next to CPU, GPU, RAM, fans, network and device batteries.">
+<meta name="description" content="Free, open-source Windows 11/10 sidebar that shows your Claude Code, OpenAI Codex, Gemini, GitHub Copilot, Cursor, Grok and OpenCode Go usage limits and reset times, next to CPU, GPU, RAM, fans, drives, network and controller / headphone batteries.">
 <meta property="og:title" content="SideMon - your AI coding limits on your desktop">
-<meta property="og:description" content="See your Claude Code, Codex, Gemini and Copilot limits before you hit them. Free Windows sidebar with hardware and battery monitoring.">
+<meta property="og:description" content="See your Claude Code, Codex, Gemini and Copilot limits before you hit them. Free Windows sidebar with hardware, fan and battery monitoring.">
 <meta property="og:image" content="https://konguspng.github.io/sidemon/og.png">
 <meta property="og:url" content="https://konguspng.github.io/sidemon/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <style>
-  :root { --bg:#0d0f14; --card:#161a22; --fg:#e9edf3; --muted:#9aa4b2; --accent:#ff6f91; --accent2:#7aa2ff; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 "Segoe UI Variable","Segoe UI",system-ui,sans-serif; }
-  a { color:var(--accent2); }
-  .wrap { max-width:1040px; margin:0 auto; padding:56px 24px; }
-  .hero { display:grid; grid-template-columns:1fr 190px; gap:48px; align-items:center; }
-  .hero img.shot { width:170px; border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
-  h1 { font-size:clamp(32px,5vw,52px); line-height:1.1; margin:0 0 18px; letter-spacing:-.02em; }
-  h1 span { color:var(--accent); }
-  .lead { color:var(--muted); font-size:19px; max-width:560px; }
-  .btn { display:inline-block; background:var(--accent); color:#16090d; font-weight:700; padding:14px 26px; border-radius:10px; text-decoration:none; margin:18px 12px 0 0; }
-  .btn.ghost { background:transparent; color:var(--fg); border:1px solid #2b3140; }
-  code { background:#1d2230; padding:2px 7px; border-radius:6px; font-size:14px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:16px; margin-top:64px; }
-  .card { background:var(--card); border:1px solid #222838; border-radius:14px; padding:22px; }
-  .card h3 { margin:0 0 8px; font-size:17px; }
-  .card p { margin:0; color:var(--muted); font-size:15px; }
-  .providers { margin-top:56px; color:var(--muted); font-size:15px; }
-  .providers b { color:var(--fg); }
-  footer { margin-top:64px; color:var(--muted); font-size:13px; border-top:1px solid #222838; padding-top:20px; }
-  @media (max-width:720px) { .hero { grid-template-columns:1fr; } .hero img.shot { margin:0 auto; display:block; } }
+:root{--accent:#ff6f91;--ui:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:#05070c;color:#e9edf3;font-family:var(--ui)}
+a{color:inherit}
+.viewport{position:relative;width:100vw;height:100vh;overflow:hidden;background:#05070c}
+.stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;transform:translate(-50%,-50%) scale(var(--s,1));overflow:hidden;user-select:none}
+.wall{position:absolute;inset:0;transition:background 1s}
+.wall.bloom{background:radial-gradient(60% 70% at 50% 62%,#5fb7ff 0,#2a6fe8 22%,#13337a 48%,#0a1636 72%,#060b1c 100%)}
+.wall.bloom::after{content:"";position:absolute;left:28%;top:22%;width:44%;height:70%;background:conic-gradient(from 200deg at 50% 60%,#9fe1ff,#3c8dff,#1b4fd6,#6aa8ff,#c9ecff,#9fe1ff);filter:blur(60px);opacity:.55;border-radius:50%}
+.wall.dusk{background:radial-gradient(70% 80% at 30% 75%,#ff8a5c 0,#d44a7a 30%,#5a2a7c 60%,#1b1033 100%)}
+.wall.forest{background:radial-gradient(80% 90% at 60% 80%,#5fd3a2 0,#1f7a68 30%,#0f3b3d 62%,#071a1c 100%)}
+.wall.dark{background:radial-gradient(80% 90% at 50% 60%,#2a2f3a 0,#141820 55%,#080a0e 100%)}
+.icons{position:absolute;left:14px;top:14px;display:grid;gap:6px}
+.dicon{width:86px;padding:8px 4px;border-radius:6px;text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 3px #000c;cursor:default;text-decoration:none;display:block}
+a.dicon{cursor:pointer}
+.dicon:hover{background:#ffffff1f}
+.dicon svg{width:44px;height:44px;display:block;margin:0 auto 6px;filter:drop-shadow(0 2px 3px #0006)}
+.win{position:absolute;background:#202020e8;backdrop-filter:blur(30px) saturate(1.4);border:1px solid #ffffff1c;border-radius:9px;box-shadow:0 24px 70px #0009,0 0 0 1px #0006;overflow:hidden}
+.tb{height:34px;display:flex;align-items:center;gap:8px;padding-left:12px;font-size:12px;color:#ddd;cursor:grab}
+.tb img{width:16px;height:16px}
+.tb .sp{flex:1}
+.tb i{width:46px;height:34px;display:grid;place-items:center;font-style:normal;color:#bbb;font-size:13px}
+.tb i:hover{background:#ffffff14}
+.tb i:last-child:hover{background:#c42b1c;color:#fff}
+#welcome{left:480px;top:130px;width:740px}
+.wbody{padding:34px 40px 36px}
+.wbody h1{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;font-size:46px;line-height:1.08;margin:0 0 16px;letter-spacing:-.02em}
+.wbody h1 span{color:var(--accent);transition:color .4s}
+.wbody p{color:#b9c1cc;font-size:17px;line-height:1.55;margin:0 0 20px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#14070b;font-weight:700;padding:12px 22px;border-radius:7px;text-decoration:none;margin-right:10px;font-size:15px;transition:background .4s}
+.btn.ghost{background:#ffffff12;color:#fff;border:1px solid #ffffff22}
+.cmd{margin-top:18px;font:13px Consolas,monospace;color:#9aa4b2}
+.cmd b{color:#e9edf3;background:#0006;padding:3px 8px;border-radius:5px;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:22px}
+.chip{font-size:12px;padding:4px 10px;border-radius:20px;background:#ffffff10;border:1px solid #ffffff18;color:#cfd6df}
+#settings{left:480px;top:640px;width:600px}
+.sbody{padding:14px 20px 20px;display:grid;gap:14px;font-size:13px}
+.row{display:flex;align-items:center;gap:14px}
+.row>label{width:100px;color:#aab3bf}
+.seg{display:flex;background:#0005;border-radius:7px;padding:3px;gap:3px}
+.seg button{background:none;border:0;color:#cfd6df;font:12.5px var(--ui);padding:6px 12px;border-radius:5px;cursor:pointer}
+.seg button.on{background:#ffffff1f;color:#fff;box-shadow:inset 0 0 0 1px #ffffff24}
+.sw{display:flex;gap:8px}
+.sw button{width:24px;height:24px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.sw button.on{border-color:#fff}
+.demo{background:#ffffff10;border:1px solid #ffffff22;color:#fff;font:12.5px var(--ui);padding:7px 14px;border-radius:6px;cursor:pointer}
+.demo:hover{background:#ffffff1c}
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:48px;background:#1c1c1ce0;backdrop-filter:blur(40px) saturate(1.6);border-top:1px solid #ffffff14;display:flex;align-items:center;justify-content:center;z-index:4}
+.tbi{width:40px;height:40px;border-radius:5px;display:grid;place-items:center;margin:0 2px;position:relative}
+.tbi:hover{background:#ffffff14}
+.tbi svg{width:24px;height:24px}
+.tbi.act::after{content:"";position:absolute;bottom:2px;width:16px;height:3px;border-radius:2px;background:var(--accent);transition:background .4s}
+.search{display:flex;align-items:center;gap:8px;width:200px;height:32px;margin:0 6px;padding:0 12px;border-radius:16px;background:#ffffff10;border:1px solid #ffffff12;color:#aaa;font-size:13px}
+.tray{position:absolute;right:10px;top:0;height:48px;display:flex;align-items:center;gap:4px;font-size:12px}
+.tray .ic{display:flex;gap:10px;padding:6px 10px;border-radius:5px}
+.tray .ic:hover,.clockbox:hover{background:#ffffff14}
+.tray svg{width:16px;height:16px}
+.clockbox{text-align:right;line-height:1.3;padding:4px 10px;border-radius:5px}
+.sidebar{position:absolute;top:0;right:0;bottom:48px;width:262px;padding:8px 12px;overflow:hidden;font-size:12px;transition:background .5s,color .5s,box-shadow .5s;--card:#ffffff0d;--line:#ffffff14;--dim:#a8b1bd;--fg:#f2f5f9;color:var(--fg);z-index:3}
+.sidebar.left{right:auto;left:0}
+.sidebar.left~.icons{left:276px}
+.sidebar.glass{background:#0e121a66;backdrop-filter:blur(28px) saturate(1.5);box-shadow:-1px 0 0 #ffffff14}
+.sidebar.solid{background:#111419;box-shadow:-1px 0 0 #000}
+.sidebar.clear{background:transparent;--card:transparent;--line:transparent;text-shadow:0 1px 3px #000d}
+.sidebar.light{background:#f3f4f7d9;backdrop-filter:blur(28px) saturate(1.6);--card:#ffffffb3;--line:#0000000f;--dim:#5a6371;--fg:#1a1e25}
+.sb-clock{text-align:center;padding:2px 0 6px}
+.sb-clock .t{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;font-size:34px;font-weight:300;letter-spacing:.02em;line-height:1}
+.sb-clock .d{color:var(--dim);font-size:12px;margin-top:3px}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:5px 9px 5px 11px;margin-bottom:5px;position:relative;transition:background .5s}
+.sec::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--accent);transition:background .4s}
+.sh{display:flex;align-items:center;gap:6px;font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.sh svg{width:14px;height:14px;fill:var(--accent);transition:fill .4s}
+.sh small{margin-left:auto;font-weight:400;letter-spacing:0;text-transform:none;color:var(--dim);font-size:11px}
+.hw{color:var(--dim);font-size:11px;margin:-1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m{display:flex;justify-content:space-between;align-items:center;line-height:1.4;gap:6px}
+.m span:first-child{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:4px;border-radius:3px;background:#ffffff1a;overflow:hidden;margin:1px 0 3px}
+.light .bar{background:#0000001a}
+.bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--accent);transition:width .9s ease,background .4s}
+.bar i.hot{background:#ffb02e}
+.bar i.crit{background:#ff4d4f}
+.ai{display:grid;grid-template-columns:18px 1fr auto;gap:0 7px;align-items:center;margin:3px 0 0}
+.ai .lg{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:9px;font-weight:800;color:#fff;text-shadow:none}
+.ai .nm{font-weight:600;font-size:12px;white-space:nowrap}
+.ai .nm em{font-style:normal;font-weight:400;color:var(--dim);font-size:10.5px;margin-left:4px}
+.ai .pc{font-weight:600;font-variant-numeric:tabular-nums}
+.q{display:grid;grid-template-columns:48px 1fr 54px;gap:6px;align-items:center;font-size:10.5px;color:var(--dim);margin-left:25px;line-height:1.3}
+.q .bar{margin:0}
+.q span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.dev{display:grid;grid-template-columns:16px 1fr auto;gap:7px;align-items:center;line-height:1.45}
+.dev svg{width:15px;height:15px;fill:var(--dim)}
+.dev span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev b{font-variant-numeric:tabular-nums}
+.dev.new{animation:pop .6s}
+@keyframes pop{from{background:var(--accent);border-radius:4px}}
+.chg{color:#7fe08a}
+.popup{position:absolute;right:276px;bottom:66px;width:330px;background:#202020f0;backdrop-filter:blur(30px);border:1px solid #ffffff1f;border-radius:9px;padding:14px 16px;box-shadow:0 16px 50px #000a;font-size:13px;transform:translateX(30px);opacity:0;pointer-events:none;transition:all .35s cubic-bezier(.2,.8,.2,1);z-index:5}
+.popup.show{transform:none;opacity:1;pointer-events:auto}
+.sidebar.left~.popup{right:auto;left:276px;transform:translateX(-30px)}
+.sidebar.left~.popup.show{transform:none}
+.popup .h{display:flex;gap:10px;align-items:center;font-weight:600;margin-bottom:6px}
+.popup .h img{width:18px}
+.popup p{margin:0 0 12px;color:#c4cbd5}
+.popup .bt{display:flex;gap:8px}
+.popup button{flex:1;background:#ffffff12;border:1px solid #ffffff1c;color:#fff;font:12.5px var(--ui);padding:7px;border-radius:5px;cursor:pointer}
+.popup button.p{background:var(--accent);color:#14070b;border:0;font-weight:600}
+.hint{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);color:#ffffffb0;font-size:14px;letter-spacing:.04em;animation:bob 2s infinite;z-index:2;text-shadow:0 1px 4px #000}
+@keyframes bob{50%{transform:translate(-50%,6px)}}
+.below{max-width:1080px;margin:0 auto;padding:80px 24px 40px}
+.below h2{font-size:32px;margin:0 0 8px;letter-spacing:-.01em}
+.below .lead{color:#9aa4b2;margin:0 0 32px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:#11151d;border:1px solid #1f2533;border-radius:12px;padding:20px}
+.card h3{margin:0 0 6px;font-size:16px}
+.card p{margin:0;color:#9aa4b2;font-size:14.5px;line-height:1.55}
+footer{max-width:1080px;margin:40px auto 0;padding:20px 24px 50px;color:#7d8795;font-size:13px;border-top:1px solid #1a1f2a}
+footer a{color:#a9c1ff}
+@media (max-aspect-ratio:1/1){.viewport{height:56.25vw}.hint{display:none}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="hero">
-    <div>
-      <h1>Your AI coding limits, <span>always on screen.</span></h1>
-      <p class="lead">SideMon is a free Windows sidebar that shows how much of your Claude Code, Codex, Gemini and Copilot quota is left and when it resets, next to your CPU, GPU, fans and device batteries. Stop finding out mid-task.</p>
-      <a class="btn" href="https://github.com/konguspng/sidemon/releases/latest">Download for Windows</a>
-      <a class="btn ghost" href="https://github.com/konguspng/sidemon">Source on GitHub</a>
-      <p style="color:var(--muted);font-size:14px;margin-top:18px">Windows 10 / 11 x64 &middot; free &amp; open source (GPL-3.0) &middot; no account, no ads, no telemetry</p>
+
+<div class="viewport" id="vp">
+<div class="stage" id="stage">
+  <div class="wall bloom" id="wall"></div>
+
+  <aside class="sidebar glass" id="sb">
+    <div class="sb-clock"><div class="t" id="sbt">12:00</div><div class="d" id="sbd">Monday, 1 January</div></div>
+
+    <div class="sec"><div class="sh"><svg viewBox="0 0 16 16"><path d="M8 0l1.8 5.2L15 7l-5.2 1.8L8 14l-1.8-5.2L1 7l5.2-1.8z"/></svg>AI usage<small>used &middot; resets in</small></div>
+      <div id="ai"></div>
     </div>
-    <img class="shot" src="sidebar.gif" alt="SideMon sidebar with hardware stats and Claude Code / Gemini usage bars">
+      <div class="sec"><div class="sh"><svg viewBox="0 0 16 16"><path d="M5 1h1v2h1V1h2v2h1V1h1v2h2v2h2v1h-2v1h2v2h-2v1h2v1h-2v2h-2v2h-1v-2h-1v2H7v-2H6v2H5v-2H3v-2H1v-1h2V9H1V7h2V6H1V5h2V3h2zm0 4v6h6V5z"/></svg>CPU<small id="cpuT">61 &deg;C</small></div>
+      <div class="hw">AMD Ryzen 9 9950X3D &middot; 16C/32T</div>
+      <div class="m"><span>Load</span><b id="cpuL">23%</b></div><div class="bar"><i id="cpuB"></i></div>
+      <div class="m"><span>Clock &middot; Power</span><b><span id="cpuC">5.62 GHz</span> &middot; <span id="cpuP">142 W</span></b></div>
+    </div>
+
+    <div class="sec"><div class="sh"><svg viewBox="0 0 16 16"><path d="M1 4h14v8H9v1H6v-1H1zm2 2v4h5V6zm7 0v1h3V6zm0 2v1h3V8z"/></svg>GPU<small id="gpuT">64 &deg;C</small></div>
+      <div class="hw">NVIDIA GeForce RTX 5090 &middot; 32 GB</div>
+      <div class="m"><span>Load</span><b id="gpuL">87%</b></div><div class="bar"><i id="gpuB"></i></div>
+      <div class="m"><span>VRAM</span><b id="gpuV">18.4 / 32 GB</b></div><div class="bar"><i id="gpuVB"></i></div>
+      <div class="m"><span>Clock &middot; Power</span><b><span id="gpuC">2,850 MHz</span> &middot; <span id="gpuP">512 W</span></b></div>
+      <div class="m"><span>FPS (RTSS)</span><b id="fps">240</b></div>
+    </div>
+
+    <div class="sec"><div class="sh"><svg viewBox="0 0 16 16"><path d="M1 5h14v6h-1v2h-2v-2h-1v2H9v-2H7v2H5v-2H4v2H2v-2H1zm2 2v2h2V7zm4 0v2h2V7zm4 0v2h2V7z"/></svg>Memory<small>96 GB DDR5-6400</small></div>
+      <div class="m"><span>Used</span><b id="ram">41.2 / 96 GB</b></div><div class="bar"><i id="ramB"></i></div>
+    </div>
+
+    <div class="sec"><div class="sh"><svg viewBox="0 0 16 16"><path d="M8 6.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM8 1c3 0 3 3.5 1 5.2.6.5 1 .9 1.2 1.5C11.8 5 15 5 15 8s-3.5 3-5.2 1c-.5.6-.9 1-1.5 1.2C11 11.8 11 15 8 15s-3-3.5-1-5.2c-.6-.5-1-.9-1.2-1.5C4.2 11 1 11 1 8s3.5-3 5.2-1c.5-.6.9-1 1.5-1.2C5 4.2 5 1 8 1z"/></svg>Fans<small>ROG Crosshair X870E</small></div>
+      <div class="m"><span>CPU fan</span><b id="f1">1,180 RPM</b></div>
+      <div class="m"><span>AIO pump</span><b id="f2">2,650 RPM</b></div>
+      <div class="m"><span>Case fans (6)</span><b id="f3">940 RPM</b></div>
+    </div>
+
+    <div class="sec"><div class="sh"><svg viewBox="0 0 16 16"><path d="M2 3h12v10H2zm2 6v2h3V9zm7 0a1 1 0 100 2 1 1 0 000-2z"/></svg>Drives</div>
+      <div class="m"><span>C: Samsung 9100 PRO 4 TB</span><b>38%</b></div><div class="bar"><i style="width:38%"></i></div>
+      <div class="m"><span>D: WD Black SN8100 8 TB</span><b>61%</b></div><div class="bar"><i style="width:61%"></i></div>
+      <div style="display:none" class="m"><span>Read / Write</span><b id="dio">1.8 / 0.4 GB/s</b></div>
+    </div>
+
+    <div class="sec"><div class="sh"><svg viewBox="0 0 16 16"><path d="M7 1h2v4h4v3h-2v2h3v5H9v-5h1V8H6v2h1v5H2v-5h3V8H3V5h4z"/></svg>Network<small>10 GbE</small></div>
+      <div class="m"><span>&#8595; <b id="nd">842 Mb/s</b></span><span>&#8593; <b id="nu">96 Mb/s</b></span></div>
+    </div>
+
+    <div class="sec"><div class="sh"><svg viewBox="0 0 16 16"><path d="M1 5h12v2h1v2h-1v2H1zm2 2v2h6V7z"/></svg>Devices</div>
+      <div id="devs">
+        <div class="dev"><svg viewBox="0 0 16 16"><path d="M4 4h8c2 0 3 4 3 6s-1 2-2 2-2-2-3-2H6c-1 0-2 2-3 2s-2 0-2-2 1-6 3-6z"/></svg><span>Xbox Wireless Controller</span><b>54%</b></div>
+        <div class="dev"><svg viewBox="0 0 16 16"><path d="M8 1a6 6 0 016 6v6h-3V9h2V7A5 5 0 003 7v2h2v4H2V7a6 6 0 016-6z"/></svg><span>Sony WH-1000XM6</span><b>71%</b></div>
+        <div class="dev"><svg viewBox="0 0 16 16"><path d="M8 1a5 5 0 015 5v4a5 5 0 01-10 0V6a5 5 0 015-5zm-.5 1.1A4 4 0 004 6v.5h3.5zm1 0v4.4H12V6a4 4 0 00-3.5-3.9z"/></svg><span>Logitech G Pro X Superlight 2</span><b>38%</b></div>
+      </div>
+    </div>
+
+</aside>
+
+  <div class="icons">
+    <div class="dicon"><svg viewBox="0 0 48 48"><rect x="6" y="9" width="36" height="24" rx="2.5" fill="#3d8ff5"/><rect x="9" y="12" width="30" height="18" fill="#9fd2ff"/><rect x="18" y="35" width="12" height="3" fill="#8aa"/><rect x="13" y="38" width="22" height="3" rx="1.5" fill="#bcc"/></svg>This PC</div>
+    <div class="dicon"><svg viewBox="0 0 48 48"><path d="M12 14h24l-2.5 28h-19z" fill="#cfe3f5" stroke="#8fb3d1" stroke-width="1.5"/><rect x="9" y="10" width="30" height="5" rx="2" fill="#b7d3ea"/><path d="M19 20v17M24 20v17M29 20v17" stroke="#8fb3d1" stroke-width="1.5"/></svg>Recycle Bin</div>
+    <div class="dicon"><svg viewBox="0 0 48 48"><path d="M5 12a3 3 0 013-3h11l4 4h17a3 3 0 013 3v22a3 3 0 01-3 3H8a3 3 0 01-3-3z" fill="#f4b73e"/><path d="M5 19h38v19a3 3 0 01-3 3H8a3 3 0 01-3-3z" fill="#ffd166"/></svg>Projects</div>
+    <a class="dicon" href="https://github.com/konguspng/sidemon/releases/latest" title="Download the installer"><svg viewBox="0 0 48 48"><rect x="8" y="6" width="32" height="36" rx="4" fill="#1d2433"/><image href="icon.png" x="14" y="10" width="20" height="20"/><rect x="12" y="33" width="24" height="5" rx="2.5" fill="#ff6f91"/></svg>SideMon-Setup.exe</a>
+    <a class="dicon" href="https://github.com/konguspng/sidemon" title="Source code"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" fill="#f0f3f6"/><path fill="#161b22" d="M24 10a14 14 0 00-4.4 27.3c.7.1 1-.3 1-.7v-2.5c-3.9.8-4.7-1.7-4.7-1.7-.6-1.6-1.6-2.1-1.6-2.1-1.3-.9.1-.9.1-.9 1.4.1 2.1 1.4 2.1 1.4 1.3 2.1 3.3 1.5 4.1 1.2.1-.9.5-1.5.9-1.9-3.1-.4-6.4-1.6-6.4-6.9 0-1.5.5-2.8 1.4-3.8-.1-.4-.6-1.8.1-3.7 0 0 1.2-.4 3.8 1.4a13 13 0 017 0c2.7-1.8 3.8-1.4 3.8-1.4.8 1.9.3 3.3.1 3.7.9 1 1.4 2.2 1.4 3.8 0 5.4-3.3 6.5-6.4 6.9.5.4 1 1.3 1 2.6v3.8c0 .4.3.8 1 .7A14 14 0 0024 10z"/></svg>GitHub</a>
   </div>
 
-  <p class="providers">Tracks <b>Claude Code</b> &middot; <b>OpenAI Codex</b> &middot; <b>Gemini / Antigravity</b> &middot; <b>GitHub Copilot</b> &middot; <b>Cursor</b> &middot; <b>Grok</b> &middot; <b>OpenCode Go</b>, using the login your CLI already has.</p>
-
-  <div class="grid">
-    <div class="card"><h3>5-hour and weekly limits</h3><p>Each quota is a bar with its reset countdown. An alert colour shows when you are running low.</p></div>
-    <div class="card"><h3>Never wrong numbers</h3><p>If a refresh fails, the last good value stays on screen, dimmed, with its age. Expired windows say so.</p></div>
-    <div class="card"><h3>Private by design</h3><p>Your tokens never leave your PC except to the provider itself. No SideMon server in between.</p></div>
-    <div class="card"><h3>Hardware monitor</h3><p>CPU and GPU clocks, temperatures, load, power and VRAM, fan speeds, RAM, network and drives.</p></div>
-    <div class="card"><h3>Device batteries</h3><p>Xbox and PlayStation controllers, Bluetooth headphones, mice and keyboards. Asks once when a new device connects.</p></div>
-    <div class="card"><h3>Light and game friendly</h3><p>Everything is off until you turn it on. Polling pauses during fullscreen games and while the PC is locked.</p></div>
+  <div class="win" id="welcome">
+    <div class="tb"><img src="icon.png" alt="">SideMon<span class="sp"></span><i>&#8212;</i><i>&#9744;</i><i>&#10005;</i></div>
+    <div class="wbody">
+      <h1>Your AI coding limits,<br><span>always on screen.</span></h1>
+      <p>SideMon is a free sidebar for Windows 11 and 10. See how much of your Claude Code, Codex, Gemini and Copilot quota is left, and when it resets, right next to your CPU, GPU, fans, drives and controller batteries. Stop finding out mid-task.</p>
+      <a class="btn" href="https://github.com/konguspng/sidemon/releases/latest">&#11015; Download for Windows</a><a class="btn ghost" href="https://github.com/konguspng/sidemon">&#9733; Star on GitHub</a>
+      <div class="cmd">or <b>winget install konguspng.SideMon</b> &nbsp;(listing pending approval)</div>
+      <div class="chips"><span class="chip">Free &amp; open source</span><span class="chip">No account</span><span class="chip">No ads, no telemetry</span><span class="chip">Light on CPU</span><span class="chip">10+ languages</span></div>
+    </div>
   </div>
 
-  <footer>Based on <a href="https://github.com/ArcadeRenegade/SidebarDiagnostics">Sidebar Diagnostics</a> by ArcadeRenegade. Hardware data from <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor">Libre Hardware Monitor</a>. Provider names and logos belong to their owners; SideMon is not affiliated with or endorsed by them.</footer>
+  <div class="win" id="settings">
+    <div class="tb"><img src="icon.png" alt="">SideMon Settings &mdash; try it on the sidebar<span class="sp"></span><i>&#8212;</i><i>&#9744;</i><i>&#10005;</i></div>
+    <div class="sbody">
+      <div class="row"><label>Style</label><div class="seg" id="style"><button data-v="glass" class="on">Frosted glass</button><button data-v="solid">Solid</button><button data-v="clear">Transparent</button><button data-v="light">Light</button></div></div>
+      <div class="row"><label>Accent</label><div class="sw" id="accent"><button data-v="#ff6f91" style="background:#ff6f91" class="on"></button><button data-v="#4cc2ff" style="background:#4cc2ff"></button><button data-v="#7ee787" style="background:#7ee787"></button><button data-v="#ffb02e" style="background:#ffb02e"></button><button data-v="#b48cff" style="background:#b48cff"></button></div></div>
+      <div class="row"><label>Dock</label><div class="seg" id="dock"><button data-v="right" class="on">Right</button><button data-v="left">Left</button></div></div>
+      <div class="row"><label>Wallpaper</label><div class="seg" id="wp"><button data-v="bloom" class="on">Bloom</button><button data-v="dusk">Dusk</button><button data-v="forest">Forest</button><button data-v="dark">Dark</button></div></div>
+      <div class="row"><label>Devices</label><button class="demo" id="connect">&#127918; Connect a controller</button></div>
+    </div>
+  </div>
+
+  <div class="popup" id="popup">
+    <div class="h"><img src="icon.png" alt="">DualSense Edge connected</div>
+    <p>Show its battery on SideMon? (82%, charging)</p>
+    <div class="bt"><button class="p" id="pMon">Monitor</button><button id="pNo">Not now</button><button id="pNever">Never</button></div>
+  </div>
+
+  <div class="hint">&#8595; scroll for everything SideMon does</div>
+
+  <div class="taskbar">
+    <div class="tbi"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="9.5" height="9.5" fill="#4cc2ff"/><rect x="12.5" y="2" width="9.5" height="9.5" fill="#4cc2ff"/><rect x="2" y="12.5" width="9.5" height="9.5" fill="#4cc2ff"/><rect x="12.5" y="12.5" width="9.5" height="9.5" fill="#4cc2ff"/></svg></div>
+    <div class="search"><svg viewBox="0 0 16 16" width="14" height="14" fill="#bbb"><path d="M6.5 1a5.5 5.5 0 014.4 8.8l4 4-.8.8-4-4A5.5 5.5 0 116.5 1zm0 1.2a4.3 4.3 0 100 8.6 4.3 4.3 0 000-8.6z"/></svg>Search</div>
+    <div class="tbi"><svg viewBox="0 0 24 24"><path d="M2 6a2 2 0 012-2h6l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2z" fill="#f4b73e"/><path d="M2 9h20v9a2 2 0 01-2 2H4a2 2 0 01-2-2z" fill="#ffd166"/></svg></div>
+    <div class="tbi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1f9cf0"/><path d="M6 13c0-4 3-6.5 6.5-6.5S19 9 19 11.5c0 2-1.6 3-3.4 3-1.5 0-2.4-.6-2.4-.6s1.8-.2 1.8-1.9c0-1.6-1.6-2.6-3.3-2.6C9 9.4 7.5 11.4 7.5 13.6c0 3.4 3 5.4 6.2 5.4-4.6 1.4-7.7-1.8-7.7-6z" fill="#7fe08a"/></svg></div>
+    <div class="tbi act"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3" fill="#2b2b2b" stroke="#666"/><path d="M6 9l3 3-3 3M11 15h5" stroke="#ddd" stroke-width="1.6" fill="none"/></svg></div>
+    <div class="tbi"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3" fill="#0e639c"/><path d="M15 5l4 2v10l-4 2-7-6-3 2.5-1-.8V9.3l1-.8L8 11zM15 8.5L11 12l4 3.5z" fill="#fff"/></svg></div>
+    <div class="tbi act"><img src="icon.png" width="24" height="24" alt="SideMon"></div>
+    <div class="tray">
+      <div class="ic"><svg viewBox="0 0 16 16" fill="#ddd"><path d="M8 3c2.6 0 5 1 6.8 2.7l-.9.9A8.5 8.5 0 008 4.3 8.5 8.5 0 002.1 6.6l-.9-.9A9.8 9.8 0 018 3zm0 3c1.8 0 3.4.7 4.6 1.8l-.9.9a5.3 5.3 0 00-7.4 0l-.9-.9A6.6 6.6 0 018 6zm0 3c1 0 1.8.4 2.5 1L8 12.5 5.5 10C6.2 9.4 7 9 8 9z"/></svg><svg viewBox="0 0 16 16" fill="#ddd"><path d="M2 6h3l4-3v10l-4-3H2zm9 .3a2.5 2.5 0 010 3.4l-.8-.8a1.4 1.4 0 000-1.8zm1.7-1.7a5 5 0 010 6.8l-.8-.8a3.8 3.8 0 000-5.2z"/></svg></div>
+      <div class="clockbox"><div id="tbt">12:00</div><div id="tbd">01/01/2026</div></div>
+    </div>
+  </div>
 </div>
+</div>
+
+<section class="below">
+  <h2>Everything SideMon does</h2>
+  <p class="lead">Turn on only what you want. Every monitor is off until you tick it, and an unticked monitor costs nothing.</p>
+  <div class="grid">
+    <div class="card"><h3>AI usage limits</h3><p>Claude Code, OpenAI Codex, Gemini / Antigravity, GitHub Copilot, Cursor, Grok and OpenCode Go. 5-hour, weekly and per-model limits, each with a reset countdown, using the login your CLI already has.</p></div>
+    <div class="card"><h3>Never a wrong number</h3><p>If a refresh fails, the last good value stays on screen, dimmed, with its age. Values are cached, so they show instantly after a restart.</p></div>
+    <div class="card"><h3>CPU and GPU</h3><p>Load, clocks, temperatures, power, VRAM and GPU fan, for Intel, AMD and NVIDIA. Optional FPS from RivaTuner.</p></div>
+    <div class="card"><h3>Fans and pumps</h3><p>CPU fan, AIO pump and every motherboard fan header, each with its own name.</p></div>
+    <div class="card"><h3>RAM, drives and network</h3><p>Memory use, drive space and read/write speed, and per-adapter upload and download.</p></div>
+    <div class="card"><h3>Device batteries</h3><p>Xbox and PlayStation controllers, Bluetooth headphones, mice and keyboards. SideMon asks once when a new device connects, and warns when a battery runs low.</p></div>
+    <div class="card"><h3>Make it yours</h3><p>Real frosted glass, solid, light or fully transparent background. Accent colours, fonts, left or right dock, one-click fit to screen, multi-monitor and high-DPI.</p></div>
+    <div class="card"><h3>Stays out of the way</h3><p>Click-through mode, global hotkeys, and it pauses during fullscreen games and while the PC is locked.</p></div>
+    <div class="card"><h3>Private and free</h3><p>No account, no ads, no telemetry. Your tokens only go to the provider itself. Open source under GPL-3.0, with one-click verified updates.</p></div>
+  </div>
+  <p style="margin-top:36px"><a class="btn" href="https://github.com/konguspng/sidemon/releases/latest">&#11015; Download SideMon</a><a class="btn ghost" href="https://github.com/konguspng/sidemon">View on GitHub</a></p>
+</section>
+<footer>The desktop above is a live mockup with sample data. Based on <a href="https://github.com/ArcadeRenegade/SidebarDiagnostics">Sidebar Diagnostics</a> by ArcadeRenegade; hardware data from <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor">Libre Hardware Monitor</a>. Product and provider names belong to their owners; SideMon is not affiliated with or endorsed by them.</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+function fit(){const vp=$('vp');$('stage').style.setProperty('--s',Math.min(vp.clientWidth/1920,vp.clientHeight/1080));}
+addEventListener('resize',fit);fit();
+
+function tick(){const d=new Date();const t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  $('sbt').textContent=t;$('tbt').textContent=t;
+  $('sbd').textContent=d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
+  $('tbd').textContent=d.toLocaleDateString();}
+tick();setInterval(tick,1000);
+
+const now=Date.now(),H=3600e3,D=24*H;
+const AI=[
+ {n:'Claude Code',p:'Max 20x',c:'#d97757',l:'C',q:[['5 hours',42,2.2*H],['Weekly',18,4.3*D],['Opus',27,4.3*D]]},
+ {n:'Codex',p:'Pro',c:'#10a37f',l:'O',q:[['5 hours',27,3.1*H],['Weekly',9,5.6*D]]},
+ {n:'Gemini',p:'Antigravity',c:'#4285f4',l:'G',q:[['Pro',64,1.4*H],['Flash',12,1.4*H]]},
+ {n:'Copilot',p:'Pro+',c:'#8957e5',l:'Co',q:[['Premium',21,17*D]]},
+ {n:'Cursor',p:'Ultra',c:'#3a3a3a',l:'Cu',q:[['Cycle',46,12*D]]},
+ {n:'Grok',p:'Build',c:'#111',l:'X',q:[['Credits',29,6*D]]},
+ {n:'OpenCode Go',p:'',c:'#f5a623',l:'Oc',q:[['5 hours',33,4.2*H]]}];
+const ends=AI.map(a=>a.q.map(q=>now+q[2]));
+function fmt(ms){if(ms<0)ms=0;const d=Math.floor(ms/D),h=Math.floor(ms%D/H),m=Math.floor(ms%H/60e3),s=Math.floor(ms%60e3/1e3);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m ${s}s`;}
+const cls=v=>v>=85?'crit':v>=70?'hot':'';
+$('ai').innerHTML=AI.map((a,i)=>`<div class="ai"><span class="lg" style="background:${a.c}">${a.l}</span><span class="nm">${a.n}<em>${a.p}</em></span><span class="pc" id="aip${i}"></span></div>`+
+  a.q.map((q,j)=>`<div class="q"><span>${q[0]}</span><div class="bar"><i id="aib${i}_${j}"></i></div><span id="air${i}_${j}"></span></div>`).join('')).join('');
+
+let s={cpu:23,gpu:87,vr:18.4,ram:41.2,f1:1180,f2:2650,f3:940,nd:842,nu:96,ct:61,gt:64,fps:240};
+const r=(v,a,lo,hi)=>Math.min(hi,Math.max(lo,v+(Math.random()*2-1)*a));
+const N=n=>Math.round(n).toLocaleString('en-US');
+const set=(id,t)=>$(id).textContent=t, w=(id,v)=>{const e=$(id);e.style.width=v+'%';e.className=cls(v);};
+function step(){
+  s.cpu=r(s.cpu,7,8,62);s.gpu=r(s.gpu,4,72,99);s.vr=r(s.vr,.3,16,22);s.ram=r(s.ram,.4,38,46);
+  s.ct=r(s.ct,1.5,52,74);s.gt=r(s.gt,1,58,71);s.f1=r(s.f1,40,1050,1400);s.f2=r(s.f2,25,2580,2720);s.f3=r(s.f3,25,880,1050);
+  s.nd=r(s.nd,120,120,980);s.nu=r(s.nu,25,20,240);s.fps=r(s.fps,9,212,288);
+  set('cpuL',Math.round(s.cpu)+'%');w('cpuB',s.cpu);set('cpuT',Math.round(s.ct)+' \u00b0C');
+  set('cpuC',(5.2+s.cpu/140).toFixed(2)+' GHz');set('cpuP',Math.round(60+s.cpu*2.4)+' W');
+  set('gpuL',Math.round(s.gpu)+'%');w('gpuB',s.gpu);set('gpuT',Math.round(s.gt)+' \u00b0C');
+  set('gpuV',s.vr.toFixed(1)+' / 32 GB');w('gpuVB',s.vr/32*100);
+  set('gpuC',N(2700+s.gpu*1.8)+' MHz');set('gpuP',Math.round(300+s.gpu*2.6)+' W');set('fps',Math.round(s.fps));
+  set('ram',s.ram.toFixed(1)+' / 96 GB');w('ramB',s.ram/96*100);
+  set('f1',N(s.f1)+' RPM');set('f2',N(s.f2)+' RPM');set('f3',N(s.f3)+' RPM');
+  set('dio',(Math.random()*2.4+.2).toFixed(1)+' / '+(Math.random()*.8).toFixed(1)+' GB/s');
+  set('nd',N(s.nd)+' Mb/s');set('nu',N(s.nu)+' Mb/s');
+  const t=Date.now();
+  AI.forEach((a,i)=>{a.q.forEach((q,j)=>{if(Math.random()<.06&&q[1]<97)q[1]++;
+    w(`aib${i}_${j}`,q[1]);set(`air${i}_${j}`,fmt(ends[i][j]-t));});
+    set(`aip${i}`,a.q[0][1]+'%');});
+}
+step();setInterval(step,1000);
+
+function seg(id,fn){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  [...$(id).children].forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v);});}
+seg('style',v=>{$('sb').classList.remove('glass','solid','clear','light');$('sb').classList.add(v);});
+seg('accent',v=>document.documentElement.style.setProperty('--accent',v));
+seg('dock',v=>$('sb').classList.toggle('left',v==='left'));
+seg('wp',v=>$('wall').className='wall '+v);
+
+const pop=$('popup');let added=false,popT;
+function showPop(){if(added)return;pop.classList.add('show');clearTimeout(popT);popT=setTimeout(()=>pop.classList.remove('show'),20000);}
+$('connect').onclick=showPop;
+$('pMon').onclick=()=>{pop.classList.remove('show');if(added)return;added=true;$('connect').textContent='\u2714 DualSense Edge added';
+  $('devs').insertAdjacentHTML('afterbegin','<div class="dev new"><svg viewBox="0 0 16 16"><path d="M4 4h8c2 0 3 4 3 6s-1 2-2 2-2-2-3-2H6c-1 0-2 2-3 2s-2 0-2-2 1-6 3-6z"/></svg><span>DualSense Edge</span><b>82% <span class="chg">\u26a1</span></b></div>');};
+$('pNo').onclick=$('pNever').onclick=()=>pop.classList.remove('show');
+setTimeout(showPop,4500);
+
+document.querySelectorAll('.win').forEach(win=>{const tb=win.querySelector('.tb');
+  tb.addEventListener('pointerdown',e=>{if(e.target.tagName==='I')return;
+    const sc=parseFloat($('stage').style.getPropertyValue('--s'))||1;
+    const sx=e.clientX,sy=e.clientY,ox=win.offsetLeft,oy=win.offsetTop;tb.setPointerCapture(e.pointerId);
+    document.querySelectorAll('.win').forEach(x=>x.style.zIndex=1);win.style.zIndex=2;
+    const mv=ev=>{win.style.left=ox+(ev.clientX-sx)/sc+'px';win.style.top=oy+(ev.clientY-sy)/sc+'px';};
+    tb.addEventListener('pointermove',mv);tb.addEventListener('pointerup',()=>tb.removeEventListener('pointermove',mv),{once:true});});});
+</script>
 </body>
 </html>
