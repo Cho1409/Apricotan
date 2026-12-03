@@ -2203,6 +2203,13 @@ namespace SidebarDiagnostics.Windows
                 await Task.Delay(100);
 
                 await BindAppBar();
+
+                // AppBarHide() ran while this was still binding (startup with "initially
+                // hidden" or mascot mode): don't leave a hidden window reserving screen space
+                if (_appBarHideRequested)
+                {
+                    ClearAppBar();
+                }
             }
             finally
             {
@@ -2273,9 +2280,12 @@ namespace SidebarDiagnostics.Windows
         // raised when the shell reports a fullscreen app appearing/leaving this screen
         protected virtual void OnFullScreenAppChanged(bool active) { }
 
+        private bool _appBarHideRequested;
+
         public virtual async Task AppBarShow()
         {
             _isHiding = false;
+            _appBarHideRequested = false;
 
             if (Framework.Settings.Instance.UseAppBar)
             {
@@ -2288,6 +2298,7 @@ namespace SidebarDiagnostics.Windows
         public virtual void AppBarHide()
         {
             _isHiding = true;
+            _appBarHideRequested = true;
 
             try
             {
