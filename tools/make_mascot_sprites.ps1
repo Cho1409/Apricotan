@@ -10,7 +10,9 @@ param(
     [Parameter(Mandatory = $true)][string]$Source,
     [Parameter(Mandatory = $true)][string]$Out,
     [int]$Height = 800,
-    [switch]$Mirror
+    [switch]$Mirror,
+    # write just this file (trimmed, defringed, scaled, no badge) instead of the 4 poses
+    [string]$Only
 )
 
 Add-Type -AssemblyName PresentationCore, WindowsBase, PresentationFramework
@@ -95,6 +97,7 @@ function Glyph($dc, [string]$text, [string]$color) {
     $dc.DrawText($ft, (New-Object System.Windows.Point ($C.X - $ft.Width / 2), ($C.Y - $ft.Height / 2 - $R * 0.04)))
 }
 
+if ($Only) { Save-Pose $Only $null; "canvas ${CW}x${CH}"; return }
 Save-Pose 'neutral.png' $null
 Save-Pose 'updating.png'   { param($dc) Disc $dc '#FFF6D5' '#E8B530'; Glyph $dc ([string][char]0x21BB) '#B07A00' }
 Save-Pose 'near_limit.png' { param($dc) Disc $dc '#FFC83D' '#FFF3C4'; Glyph $dc '!' '#4A2E00' }
