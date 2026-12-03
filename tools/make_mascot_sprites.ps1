@@ -12,7 +12,9 @@ param(
     [int]$Height = 800,
     [switch]$Mirror,
     # write just this file (trimmed, defringed, scaled, no badge) instead of the 4 poses
-    [string]$Only
+    [string]$Only,
+    # keep soft alpha (glows, sparkle trails) instead of hardening the edge
+    [switch]$KeepSoftAlpha
 )
 
 Add-Type -AssemblyName PresentationCore, WindowsBase, PresentationFramework
@@ -56,7 +58,7 @@ public static class Trim {
   }
 }
 '@
-[Trim]::Defringe($px, $w, $h, 96, 240, 3)
+if (-not $KeepSoftAlpha) { [Trim]::Defringe($px, $w, $h, 96, 240, 3) }
 $src = [System.Windows.Media.Imaging.BitmapSource]::Create($w, $h, 96, 96, [System.Windows.Media.PixelFormats]::Bgra32, $null, $px, $stride)
 $bd = [Trim]::Bounds($px, $w, $h, 8)
 if ($bd[2] -lt 0) { throw "image has no opaque pixels: $Source" }
