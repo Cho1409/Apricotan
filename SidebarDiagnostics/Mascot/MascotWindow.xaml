@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="SideMon Mascote"
-        Width="520" Height="400"
+        Width="550" Height="400"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -12,7 +12,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
         <SolidColorBrush x:Key="BalloonBg" Color="#F0151220" />
-        <SolidColorBrush x:Key="BalloonBorder" Color="#FF7EB6" />
+        <SolidColorBrush x:Key="BalloonBorder" Color="#F2C14E" />
         <SolidColorBrush x:Key="TextMain" Color="#F4F1FA" />
         <SolidColorBrush x:Key="TextMuted" Color="#A8A3B8" />
         <SolidColorBrush x:Key="Track" Color="#2EFFFFFF" />
@@ -86,7 +86,7 @@
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="170" />
+            <ColumnDefinition Width="200" />
         </Grid.ColumnDefinitions>
 
         <!-- Balloon: closed by default, toggled by a click on the character -->
@@ -95,7 +95,7 @@
             <Border x:Name="Balloon" Background="{StaticResource BalloonBg}" BorderBrush="{StaticResource BalloonBorder}"
                     BorderThickness="2" CornerRadius="14" Padding="14,10,14,10" Margin="0,0,12,0">
                 <Border.Effect>
-                    <DropShadowEffect BlurRadius="14" ShadowDepth="0" Opacity="0.55" Color="#FF4F9A" />
+                    <DropShadowEffect BlurRadius="14" ShadowDepth="0" Opacity="0.55" Color="#E8A317" />
                 </Border.Effect>
                 <StackPanel>
                     <DockPanel x:Name="BalloonHeader" LastChildFill="False" Background="Transparent" Cursor="SizeAll"
@@ -106,7 +106,7 @@
                         <TextBlock DockPanel.Dock="Right" Text="✕" Foreground="{StaticResource TextMuted}" FontSize="12" Cursor="Hand" Padding="6,0,0,0"
                                    MouseLeftButtonUp="CloseBalloon_Click" ToolTip="Fechar balão" />
                     </DockPanel>
-                    <Rectangle Height="1" Fill="#40FF7EB6" Margin="0,8,0,0" />
+                    <Rectangle Height="1" Fill="#40F2C14E" Margin="0,8,0,0" />
                     <ItemsControl ItemsSource="{Binding Providers}" ItemTemplate="{StaticResource ProviderTemplate}" Focusable="False" />
                     <TextBlock Text="{Binding FooterText}" Foreground="{StaticResource TextMuted}" FontSize="10" Margin="0,6,0,0" HorizontalAlignment="Right" />
                 </StackPanel>
@@ -119,7 +119,7 @@
 
         <!-- Character: one transparent PNG per pose, swapped by MascotWindow -->
         <Grid Grid.Column="1" VerticalAlignment="Bottom">
-            <Image x:Name="Sprite" Width="170" Height="230" Stretch="Uniform" VerticalAlignment="Bottom"
+            <Image x:Name="Sprite" Width="200" Height="270" Stretch="Uniform" VerticalAlignment="Bottom"
                    RenderOptions.BitmapScalingMode="HighQuality" Cursor="Hand"
                    MouseLeftButtonDown="Sprite_MouseLeftButtonDown">
                 <Image.ContextMenu>

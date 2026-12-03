@@ -1,7 +1,7 @@
 # Apricotan: modo Mascote do SideMon
 
 Fork do [SideMon](https://github.com/konguspng/sidemon) (GPL-3.0) com um widget de desktop:
-uma personagem chibi que mostra as cotas de **Codex**, **Claude Code** e **Gemini (agy)**.
+uma fada que mostra as cotas de **Codex**, **Claude Code** e **Gemini (agy)**.
 A barra lateral original continua disponível e é o modo padrão.
 
 ## Como funciona
@@ -46,7 +46,10 @@ Pasta `SidebarDiagnostics/Mascot/sprites/` (copiada para `<exe>\Mascot\sprites\`
 
 `neutral.png` · `updating.png` · `near_limit.png` · `error.png`
 
-Os arquivos atuais são **placeholders** gerados por `tools/make_mascot_placeholders.ps1`. Troque-os
+Os arquivos no repositório são **placeholders** (fada genérica) gerados por
+`tools/make_mascot_placeholders.ps1`. A arte da fada fica só em `%LOCALAPPDATA%SideMonmascot`, fora do git,
+gerada por `tools/make_mascot_sprites.ps1 -Source <png/webp transparente> -Out <pasta>`, que apara, limpa a
+franja de alpha e cria as 4 poses com selos de estado sobre a mesma arte. Troque-os
 pela arte recortada (PNG transparente, ~3:4, personagem na borda inferior) e use botão direito ›
 **Recarregar sprites**. Nenhuma lógica depende dos arquivos. Detalhes em
 `SidebarDiagnostics/Mascot/sprites/README.md`.

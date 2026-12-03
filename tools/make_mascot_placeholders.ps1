@@ -8,8 +8,10 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 
 function C([string]$hex) { [System.Drawing.ColorTranslator]::FromHtml($hex) }
 
-$hair = C '#F7A1C4'; $hairDark = C '#E07AA6'; $skin = C '#FFE6DA'; $white = C '#FBF8F4'
-$red = C '#D8263F'; $yellow = C '#F4C430'; $brown = C '#3A2A28'; $eye = C '#4FA3E8'; $ink = C '#2B2230'
+# generic fairy (gold hair in two buns, pointed ears, iridescent wings, petal dress)
+$hair = C '#F5C542'; $hairDark = C '#E09A1E'; $skin = C '#FFE3D3'; $white = C '#F7E36A'
+$red = C '#C9A227'; $yellow = C '#FFF3B0'; $brown = C '#FFE3D3'; $eye = C '#8A5A3C'; $ink = C '#3B2A20'
+$wingA = C '#9966D9F2'; $wingB = C '#99F2A7E8'
 
 function Draw-Sprite([string]$file, [string]$pose) {
     $W = 512; $H = 692
@@ -20,8 +22,9 @@ function Draw-Sprite([string]$file, [string]$pose) {
     $b = { param($c) New-Object System.Drawing.SolidBrush $c }
     $pen = New-Object System.Drawing.Pen $ink, 5
 
-    # long side ponytail
-    $g.FillEllipse((& $b $hairDark), 360, 150, 110, 420)
+    # wings behind the body
+    $g.FillEllipse((& $b $wingA), 20, 230, 230, 150); $g.FillEllipse((& $b $wingB), 262, 230, 230, 150)
+    $g.FillEllipse((& $b $wingB), 60, 360, 170, 110); $g.FillEllipse((& $b $wingA), 282, 360, 170, 110)
     # legs + boots
     $g.FillRectangle((& $b $skin), 200, 560, 40, 70); $g.FillRectangle((& $b $skin), 272, 560, 40, 70)
     $g.FillRectangle((& $b $brown), 192, 600, 56, 70); $g.FillRectangle((& $b $brown), 264, 600, 56, 70)
@@ -35,13 +38,15 @@ function Draw-Sprite([string]$file, [string]$pose) {
     # head
     $g.FillEllipse((& $b $hair), 116, 60, 280, 280)
     $g.FillEllipse((& $b $skin), 146, 120, 220, 210)
-    # cat ears
-    $g.FillPolygon((& $b $hair), [System.Drawing.Point[]]@((New-Object System.Drawing.Point 130,120),(New-Object System.Drawing.Point 150,30),(New-Object System.Drawing.Point 210,90)))
-    $g.FillPolygon((& $b $hair), [System.Drawing.Point[]]@((New-Object System.Drawing.Point 382,120),(New-Object System.Drawing.Point 362,30),(New-Object System.Drawing.Point 302,90)))
+    # pointed elf ears
+    $g.FillPolygon((& $b $skin), [System.Drawing.Point[]]@((New-Object System.Drawing.Point 150,200),(New-Object System.Drawing.Point 92,170),(New-Object System.Drawing.Point 156,240)))
+    $g.FillPolygon((& $b $skin), [System.Drawing.Point[]]@((New-Object System.Drawing.Point 362,200),(New-Object System.Drawing.Point 420,170),(New-Object System.Drawing.Point 356,240)))
     # bangs
     $g.FillPie((& $b $hair), 140, 96, 232, 120, 180, 180)
-    # bun + yellow ribbon
-    $g.FillEllipse((& $b $hair), 300, 40, 90, 80); $g.FillPolygon((& $b $yellow), [System.Drawing.Point[]]@((New-Object System.Drawing.Point 380,120),(New-Object System.Drawing.Point 440,150),(New-Object System.Drawing.Point 400,200)))
+    # two fluffy buns + flower
+    $g.FillEllipse((& $b $hairDark), 70, 20, 150, 130); $g.FillEllipse((& $b $hair), 80, 26, 130, 112)
+    $g.FillEllipse((& $b $hairDark), 292, 20, 150, 130); $g.FillEllipse((& $b $hair), 302, 26, 130, 112)
+    $g.FillEllipse((& $b (C '#FFFFFF')), 330, 70, 34, 34); $g.FillEllipse((& $b $hairDark), 340, 80, 14, 14)
 
     # face per pose
     $eyeB = & $b $eye; $inkB = & $b $ink

@@ -83,7 +83,7 @@ namespace SidebarDiagnostics.Mascot
         private static readonly Brush Yellow = Frozen(0xF5, 0xC5, 0x42);
         private static readonly Brush Red = Frozen(0xFF, 0x4D, 0x6D);
         private static readonly Brush Muted = Frozen(0xA8, 0xA3, 0xB8);
-        private static readonly Brush Pink = Frozen(0xFF, 0x7E, 0xB6);
+        private static readonly Brush Gold = Frozen(0xF2, 0xC1, 0x4E);
 
         private readonly IMascotQuotaSource _source;
         private MascotPose _pose = MascotPose.Neutral;
@@ -183,7 +183,7 @@ namespace SidebarDiagnostics.Mascot
             if (d.Fetching)
             {
                 vm.StatusText = "atualizando…";
-                vm.StatusBrush = Pink;
+                vm.StatusBrush = Gold;
             }
             else if (_stale)
             {
