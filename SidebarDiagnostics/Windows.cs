@@ -1802,7 +1802,7 @@ namespace SidebarDiagnostics.Windows
                 if (this is Sidebar sidebar)
                 {
                     sidebar.ApplyZOrderPolicy();
-                    if (msg == WM_MESSAGES.WM_DISPLAYCHANGE || msg == WM_MESSAGES.WM_SETTINGCHANGE)
+                    if ((msg == WM_MESSAGES.WM_DISPLAYCHANGE || msg == WM_MESSAGES.WM_SETTINGCHANGE) && !_appBarHideRequested)
                     {
                         ScheduleDisplayReposition(sidebar);
                     }
@@ -2194,6 +2194,15 @@ namespace SidebarDiagnostics.Windows
                 return;
             }
 
+            // hidden (mascot mode / "initially hidden"): never reserve screen space. Binding
+            // and clearing here changed the work area, whose WM_SETTINGCHANGE scheduled a
+            // reposition that came back here: other apps' maximized windows kept resizing.
+            if (_appBarHideRequested)
+            {
+                ClearAppBar();
+                return;
+            }
+
             _settingAppBar = true;
 
             try
@@ -2281,6 +2290,11 @@ namespace SidebarDiagnostics.Windows
         protected virtual void OnFullScreenAppChanged(bool active) { }
 
         private bool _appBarHideRequested;
+
+        protected void MarkHidden()
+        {
+            _appBarHideRequested = true;
+        }
 
         public virtual async Task AppBarShow()
         {

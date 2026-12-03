@@ -52,6 +52,13 @@ namespace SidebarDiagnostics
             _openSettings = openSettings;
             _initiallyHidden = initiallyHidden;
 
+            // starts hidden (mascot mode / "initially hidden"): no AppBar reservation at all,
+            // not even the brief one before the first AppBarHide()
+            if (initiallyHidden)
+            {
+                MarkHidden();
+            }
+
             // Content can grow after the first fit (usage rows arrive from the network,
             // drives appear, text wraps): re-check the fit whenever the unscaled content
             // height really changes. The window scale is a LayoutTransform, so changing
