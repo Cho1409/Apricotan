@@ -579,7 +579,16 @@ namespace SidebarDiagnostics
             // Force every AI usage provider (Claude, agy/Gemini, Codex, Copilot, Gemini)
             // to repoll immediately so an account switch made outside SideMon is reflected
             // without waiting up to the 5-minute normal poll interval.
-            SidebarDiagnostics.Monitoring.UsageRegistry.OnPowerResume();
+            // ...except when the mascot hands the screen back: it read the same registry the
+            // whole time, so a forced repoll would only be a duplicate query
+            if (App.SuppressRepollOnNextShow)
+            {
+                App.SuppressRepollOnNextShow = false;
+            }
+            else
+            {
+                SidebarDiagnostics.Monitoring.UsageRegistry.OnPowerResume();
+            }
 
             if (IsCardsOnlyGlassActive)
             {
@@ -1245,7 +1254,8 @@ namespace SidebarDiagnostics
                 bool _openSettings = App._reloadOpenSettings;
                 App._reloadOpenSettings = false;
 
-                new Sidebar(_openSettings, false).Show();
+                // a reload in mascot mode keeps the sidebar hidden behind the mascot
+                new Sidebar(_openSettings, Framework.Settings.Instance.MascotMode).Show();
             }
             else
             {

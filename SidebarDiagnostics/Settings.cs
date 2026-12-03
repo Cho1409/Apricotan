@@ -518,6 +518,37 @@ namespace SidebarDiagnostics.Framework
             }
         }
 
+        // ---- Mascot mode (desktop companion instead of the sidebar) ----
+
+        private bool _mascotMode { get; set; } = false;
+
+        public bool MascotMode
+        {
+            get { return _mascotMode; }
+            set { _mascotMode = value; NotifyPropertyChanged("MascotMode"); }
+        }
+
+        private bool _mascotAlwaysTop { get; set; } = false;
+
+        public bool MascotAlwaysTop
+        {
+            get { return _mascotAlwaysTop; }
+            set { _mascotAlwaysTop = value; NotifyPropertyChanged("MascotAlwaysTop"); }
+        }
+
+        // saved window position in physical pixels (null = bottom-right of the primary work area)
+        public int? MascotX { get; set; }
+
+        public int? MascotY { get; set; }
+
+        private int _mascotAlertPercent { get; set; } = 80;
+
+        public int MascotAlertPercent
+        {
+            get { return _mascotAlertPercent; }
+            set { _mascotAlertPercent = Math.Max(1, Math.Min(100, value)); NotifyPropertyChanged("MascotAlertPercent"); }
+        }
+
         private int _sidebarWidth { get; set; } = 180;
 
         public int SidebarWidth

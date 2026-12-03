@@ -112,6 +112,9 @@
                             <MenuItem Header="{x:Static frame:Resources.ButtonHide}" Click="Hide_Click" />
                         </MenuItem>
                         <Separator />
+                        <MenuItem Header="Modo Mascote" IsCheckable="True" IsChecked="{Binding Source={x:Static frame:Settings.Instance}, Path=MascotMode, Mode=TwoWay}" Click="MascotMode_Click" />
+                        <MenuItem Header="Mascote sempre no topo" IsCheckable="True" IsChecked="{Binding Source={x:Static frame:Settings.Instance}, Path=MascotAlwaysTop, Mode=TwoWay}" Click="MascotTop_Click" />
+                        <Separator />
                         <MenuItem Header="Check for Updates" Click="CheckUpdates_Click" />
                         <MenuItem Header="{x:Static frame:Resources.ButtonGitHub}" Click="GitHub_Click" />
                         <MenuItem Header="{x:Static frame:Resources.ButtonClose}" Click="Close_Click" />

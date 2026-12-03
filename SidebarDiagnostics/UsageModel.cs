@@ -468,6 +468,16 @@ namespace SidebarDiagnostics.Monitoring
             }
         }
 
+        // true while a background poll of this provider is running (read-only view for the
+        // mascot widget's "updating" pose; it never starts or delays a poll)
+        public static bool IsFetching(string id)
+        {
+            lock (_lock)
+            {
+                return _states.TryGetValue(id, out State _state) && _state.Fetching;
+            }
+        }
+
         // Seeds an enabled provider's initial state from the disk cache before its first poll.
         // Disabled providers never call this or PollIfDue, so they are never seeded.
         public static void EnsureSeeded(IUsageProvider provider)

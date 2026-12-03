@@ -22,6 +22,33 @@ namespace SidebarDiagnostics
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            // MASCOT DEMO: fictitious data only, no collection, no settings writes; may run
+            // next to the real instance (own mutex)
+            if (e.Args.Any(a => string.Equals(a, "--mascot-demo", StringComparison.OrdinalIgnoreCase)))
+            {
+                _instanceMutex = new System.Threading.Mutex(true, "Local\\SideMon_MascotDemoGuard", out bool demoNew);
+                base.OnStartup(e);
+                if (!demoNew)
+                {
+                    Shutdown();
+                    return;
+                }
+
+                try
+                {
+                    var _demo = new Mascot.MascotWindow(new Mascot.DemoQuotaSource());
+                    _demo.Closed += (s, ev) => Shutdown();
+                    _demo.Show();
+                }
+                catch (Exception ex)
+                {
+                    ErrorLog.Write(ex);
+                    MessageBox.Show(ex.ToString(), "SideMon Mascote (demo)");
+                    Shutdown(1);
+                }
+                return;
+            }
+
             _instanceMutex = new System.Threading.Mutex(true, "Local\\SideMon_InstanceGuard", out bool createdNew);
             if (!createdNew)
             {
@@ -85,6 +112,8 @@ namespace SidebarDiagnostics
             // stay non-empty indefinitely and ApplicationIdle work never actually
             // gets a turn; a short off-thread delay plus a Normal-priority dispatch
             // is not subject to that starvation.
+            // Mascot mode never offers the sensor driver install (no hardware drivers for it)
+            if (!Framework.Settings.Instance.MascotMode)
             _ = System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(1)).ContinueWith(_ =>
             {
                 Dispatcher.BeginInvoke(DispatcherPriority.Normal, (Action)(() =>
@@ -123,13 +152,81 @@ namespace SidebarDiagnostics
                 new ChangeLog(_version).Show();
             }
 
-            new Sidebar(openSettings, Framework.Settings.Instance.InitiallyHidden).Show();
+            // in mascot mode the sidebar still exists (it owns settings/reload), just hidden
+            new Sidebar(openSettings, Framework.Settings.Instance.InitiallyHidden || Framework.Settings.Instance.MascotMode).Show();
+
+            if (Framework.Settings.Instance.MascotMode)
+            {
+                ApplyDisplayMode();
+            }
 
             RefreshIcon();
             RefreshFpsOverlay();
 
             SidebarDiagnostics.Devices.DevicePromptHost.Instance.Start();
             SidebarDiagnostics.Devices.DeviceBatteryService.Instance.Start();
+        }
+
+        // ---- Mascot mode: the desktop companion replaces the sidebar on screen. Both read
+        // the same UsageRegistry, so switching never re-polls or asks for a new login.
+
+        internal static bool SuppressRepollOnNextShow { get; set; }
+
+        public static Mascot.MascotWindow MascotWindow => Current?.Windows.OfType<Mascot.MascotWindow>().FirstOrDefault();
+
+        public static void SetMascotMode(bool on)
+        {
+            Framework.Settings.Instance.MascotMode = on;
+            Framework.Settings.Instance.Save();
+            ApplyDisplayMode();
+        }
+
+        public static void ApplyDisplayMode()
+        {
+            Sidebar _sidebar = Current.Sidebar;
+            Mascot.MascotWindow _mascot = MascotWindow;
+
+            if (Framework.Settings.Instance.MascotMode)
+            {
+                if (_mascot == null)
+                {
+                    new Mascot.MascotWindow(new Mascot.RegistryQuotaSource()).Show();
+                }
+
+                if (_sidebar != null && _sidebar.Visibility == Visibility.Visible)
+                {
+                    _sidebar.AppBarHide();
+                }
+            }
+            else
+            {
+                _mascot?.Close();
+
+                if (_sidebar != null && _sidebar.Visibility != Visibility.Visible)
+                {
+                    SuppressRepollOnNextShow = true;
+                    _ = _sidebar.AppBarShow();
+                }
+            }
+        }
+
+        private void MascotMode_Click(object sender, RoutedEventArgs e)
+        {
+            // IsChecked is bound TwoWay, so the setting already holds the new value
+            SetMascotMode(Framework.Settings.Instance.MascotMode);
+        }
+
+        private void MascotTop_Click(object sender, RoutedEventArgs e)
+        {
+            Mascot.MascotWindow _mascot = MascotWindow;
+            if (_mascot != null)
+            {
+                _mascot.SetAlwaysOnTop(Framework.Settings.Instance.MascotAlwaysTop);
+            }
+            else
+            {
+                Framework.Settings.Instance.Save();
+            }
         }
 
         public static void RefreshIcon()
@@ -156,9 +253,10 @@ namespace SidebarDiagnostics
                 if (miVis.Items.Count > 1 && miVis.Items[1] is MenuItem miHide)
                     miHide.Header = SidebarDiagnostics.Framework.Resources.ButtonHide;
             }
-            if (menu.Items.Count > 9 && menu.Items[9] is MenuItem miGit)
+            // GitHub and Close are always the last two items (mascot items sit above them)
+            if (menu.Items.Count > 10 && menu.Items[menu.Items.Count - 2] is MenuItem miGit)
                 miGit.Header = SidebarDiagnostics.Framework.Resources.ButtonGitHub;
-            if (menu.Items.Count > 10 && menu.Items[10] is MenuItem miClose)
+            if (menu.Items.Count > 10 && menu.Items[menu.Items.Count - 1] is MenuItem miClose)
                 miClose.Header = SidebarDiagnostics.Framework.Resources.ButtonClose;
         }
 
