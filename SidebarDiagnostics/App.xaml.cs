@@ -65,7 +65,10 @@ namespace SidebarDiagnostics
             #if !DEBUG
             AppDomain.CurrentDomain.UnhandledException += new UnhandledExceptionEventHandler(AppDomain_Error);
             DispatcherUnhandledException += (s, ev) => { if (Resilience.IsAssemblyLoadFailure(ev.Exception)) { ErrorLog.Write(ev.Exception); ev.Handled = true; return; } AppDomain_Error(s, new UnhandledExceptionEventArgs(ev.Exception, true)); ev.Handled = true; };
-            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { AppDomain_Error(s, new UnhandledExceptionEventArgs(ev.Exception, true)); ev.SetObserved(); };
+            // a background task of the sensor library failing on its own (e.g. LibreHardwareMonitor's
+            // memory retry task throws NullReferenceException without admin rights) is not an app
+            // crash: log it and keep running instead of the crash dialog + exit
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, ev) => { ev.SetObserved(); if (ev.Exception.Flatten().InnerExceptions.All(x => (x.StackTrace ?? "").Contains("LibreHardwareMonitor."))) { ErrorLog.Write(ev.Exception); return; } AppDomain_Error(s, new UnhandledExceptionEventArgs(ev.Exception, true)); };
             #endif
 
             // LANGUAGE
