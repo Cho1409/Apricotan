@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="SideMon Mascote"
-        Width="550" Height="400"
+        Width="450" Height="400"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -86,11 +86,11 @@
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="200" />
+            <ColumnDefinition Width="100" />
         </Grid.ColumnDefinitions>
 
         <!-- Balloon: closed by default, toggled by a click on the character -->
-        <Grid Grid.Column="0" VerticalAlignment="Bottom" Margin="0,0,-6,60"
+        <Grid Grid.Column="0" VerticalAlignment="Bottom" Margin="0,0,-6,30"
               Visibility="{Binding BalloonOpen, Converter={StaticResource BoolToVis}}">
             <Border x:Name="Balloon" Background="{StaticResource BalloonBg}" BorderBrush="{StaticResource BalloonBorder}"
                     BorderThickness="2" CornerRadius="14" Padding="14,10,14,10" Margin="0,0,12,0">
@@ -112,14 +112,14 @@
                 </StackPanel>
             </Border>
             <!-- tail pointing at the character -->
-            <Path HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,26"
+            <Path HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,40"
                   Fill="{StaticResource BalloonBg}" Stroke="{StaticResource BalloonBorder}" StrokeThickness="2"
                   Data="M0,0 L14,9 L0,18" />
         </Grid>
 
         <!-- Character: one transparent PNG per pose, swapped by MascotWindow -->
         <Grid Grid.Column="1" VerticalAlignment="Bottom">
-            <Image x:Name="Sprite" Width="200" Height="270" Stretch="Uniform" VerticalAlignment="Bottom"
+            <Image x:Name="Sprite" Width="100" Height="135" Stretch="Uniform" VerticalAlignment="Bottom"
                    RenderOptions.BitmapScalingMode="HighQuality" Cursor="Hand"
                    MouseLeftButtonDown="Sprite_MouseLeftButtonDown">
                 <Image.ContextMenu>
@@ -136,10 +136,10 @@
                 </Image.ContextMenu>
             </Image>
             <!-- shown only when a sprite file is missing, so the window is never invisible -->
-            <Border x:Name="MissingSprite" Visibility="Collapsed" Width="150" Height="200" VerticalAlignment="Bottom"
+            <Border x:Name="MissingSprite" Visibility="Collapsed" Width="100" Height="135" VerticalAlignment="Bottom"
                     Background="#C0151220" BorderBrush="{StaticResource BalloonBorder}" BorderThickness="2" CornerRadius="12"
                     Cursor="Hand" MouseLeftButtonDown="Sprite_MouseLeftButtonDown">
-                <TextBlock x:Name="MissingText" Foreground="{StaticResource TextMain}" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="8" />
+                <TextBlock x:Name="MissingText" Foreground="{StaticResource TextMain}" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="4" />
             </Border>
         </Grid>
     </Grid>

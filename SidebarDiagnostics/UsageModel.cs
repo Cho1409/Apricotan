@@ -468,6 +468,8 @@ namespace SidebarDiagnostics.Monitoring
             }
         }
 
+        private static readonly bool TracePolls = Environment.GetEnvironmentVariable("SIDEMON_TRACE_POLLS") == "1";
+
         // true while a background poll of this provider is running (read-only view for the
         // mascot widget's "updating" pose; it never starts or delays a poll)
         public static bool IsFetching(string id)
@@ -625,6 +627,13 @@ namespace SidebarDiagnostics.Monitoring
                 }
 
                 _state.Fetching = true;
+            }
+
+            // opt-in trace (SIDEMON_TRACE_POLLS=1): one line per real query, to prove that
+            // switching views or reopening the mascot balloon never adds a second collection
+            if (TracePolls)
+            {
+                Utilities.ErrorLog.Write("Usage poll start: " + provider.Id);
             }
 
             Task.Run(() => PollAsync(provider));

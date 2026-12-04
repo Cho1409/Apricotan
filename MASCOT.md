@@ -15,7 +15,13 @@ A barra lateral original continua disponível e é o modo padrão.
   acessor de leitura, `IsFetching(id)`, para a pose "atualizando".
 - **Trocar de modo** só oculta ou mostra janelas no mesmo processo: sem novo login e sem consulta
   extra (a nova consulta forçada que `AppBarShow` fazia é suprimida nessa troca).
-- **Sem drivers.** No modo Mascote o app não oferece a instalação do driver de sensores (PawnIO).
+- **Sem drivers nem administrador.** O manifesto é `asInvoker`: o modo Mascote abre como usuário
+  comum, sem UAC e sem oferecer o driver de sensores (PawnIO). O modo barra lateral precisa de
+  administrador para os sensores e se reabre elevado (um pedido do UAC, como antes). Se o UAC for
+  cancelado, a barra roda assim mesmo, com menos sensores. Trocar do mascote para a barra reabre o
+  app elevado.
+- **Windows bloqueado.** O mascote para de consultar ao bloquear e retoma ao desbloquear; um
+  provedor só é consultado na hora se já estiver vencido.
 
 ## Usar
 
@@ -66,7 +72,9 @@ Requer o .NET 8 SDK (`winget install Microsoft.DotNet.SDK.8`).
 .\SidebarDiagnostics\bin\Release\net8.0-windows10.0.19041.0\win-x64\SideMon.exe
 ```
 
-- O app pede administrador (manifesto original do SideMon, por causa dos sensores).
+- No modo barra lateral o app pede administrador (sensores); no modo Mascote, não.
+  `--no-elevate` mantém a barra sem elevação (diagnóstico).
+- A tarefa de inicialização com o Windows só é recriada por um processo elevado.
 - Demo com dados fictícios (cotas diferentes, alerta, leitura desatualizada e dado ausente; o
   cenário muda a cada 8 s), sem coleta e sem gravar configurações:
 
@@ -75,7 +83,10 @@ Requer o .NET 8 SDK (`winget install Microsoft.DotNet.SDK.8`).
 ```
 
 - `--mascot-balloon` abre o mascote já com o balão aberto (diagnóstico).
-- `SIDEMON_TEST_DIR=<pasta>` isola `settings.json` e o cache numa pasta de teste (recurso do SideMon).
+- `SIDEMON_TEST_DIR=<pasta>` isola `settings.json` e o cache numa pasta de teste (recurso do SideMon),
+  com trava de instância própria e sem tocar na tarefa de inicialização.
+- `SIDEMON_TRACE_POLLS=1` grava em `error.log` uma linha por consulta real (`Usage poll start`), para
+  provar que trocar de modo ou reabrir o balão não gera coleta extra.
 
 ## Arquivos
 

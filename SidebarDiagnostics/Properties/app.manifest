@@ -5,8 +5,9 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- LibreHardwareMonitor needs its kernel driver for most sensors -->
-        <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
+        <!-- asInvoker so Mascot mode runs without UAC. LibreHardwareMonitor needs admin for
+             most sensors, so sidebar mode relaunches itself elevated (App.EnsureElevatedForSidebar) -->
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
       </requestedPrivileges>
     </security>
   </trustInfo>

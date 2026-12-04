@@ -57,6 +57,31 @@ namespace SidebarDiagnostics.Mascot
             };
             DpiChanged += (s, e) => Dispatcher.BeginInvoke(DispatcherPriority.Background, (Action)EnsureOnScreen);
             SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
+            SystemEvents.SessionSwitch += SystemEvents_SessionSwitch;
+        }
+
+        // Windows locked: no quota queries until it is unlocked (like the sidebar). On unlock
+        // the normal schedule resumes; a provider is queried right away only if it is due.
+        private bool _pausedForLock;
+
+        private void SystemEvents_SessionSwitch(object sender, SessionSwitchEventArgs e)
+        {
+            Dispatcher.BeginInvoke((Action)(() =>
+            {
+                if (e.Reason == SessionSwitchReason.SessionLock && !_pausedForLock)
+                {
+                    _pausedForLock = true;
+                    _timer.Stop();
+                    Utilities.ErrorLog.Write("Mascot: Windows locked, quota polling paused");
+                }
+                else if (e.Reason == SessionSwitchReason.SessionUnlock && _pausedForLock)
+                {
+                    _pausedForLock = false;
+                    Utilities.ErrorLog.Write("Mascot: Windows unlocked, quota polling resumed");
+                    _vm.Refresh();
+                    _timer.Start();
+                }
+            }));
         }
 
         public static string SpriteFolderBundled => Path.Combine(AppContext.BaseDirectory, "Mascot", "sprites");
@@ -79,6 +104,7 @@ namespace SidebarDiagnostics.Mascot
         {
             _timer.Stop();
             SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
+            SystemEvents.SessionSwitch -= SystemEvents_SessionSwitch;
             _vm.PropertyChanged -= Vm_PropertyChanged;
             base.OnClosed(e);
         }
@@ -114,7 +140,7 @@ namespace SidebarDiagnostics.Mascot
             {
                 Sprite.Source = null;
                 Sprite.Visibility = Visibility.Hidden;
-                MissingText.Text = "Sprite ausente:\n" + _name + "\n\nColoque os PNGs em\nMascot\\sprites";
+                MissingText.Text = "Sprite ausente:\n" + _name;
                 MissingSprite.Visibility = Visibility.Visible;
             }
         }

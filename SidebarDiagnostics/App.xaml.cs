@@ -49,8 +49,7 @@ namespace SidebarDiagnostics
                 return;
             }
 
-            _instanceMutex = new System.Threading.Mutex(true, "Local\\SideMon_InstanceGuard", out bool createdNew);
-            if (!createdNew)
+            if (!TryAcquireInstanceMutex())
             {
                 Shutdown();
                 return;
@@ -75,6 +74,15 @@ namespace SidebarDiagnostics
 
             // SETTINGS
             CheckSettings();
+
+            // ELEVATION: the manifest is asInvoker. Mascot mode stays a normal user process (no
+            // UAC, no driver); the sidebar needs admin for its sensors, so it relaunches elevated
+            // exactly like the old requireAdministrator manifest did (UAC cancelled: run as is)
+            if (!Framework.Settings.Instance.MascotMode && !e.Args.Any(a => string.Equals(a, "--no-elevate", StringComparison.OrdinalIgnoreCase)) && RelaunchElevated())
+            {
+                Shutdown();
+                return;
+            }
 
             // APP THEME (Settings, dialogs, tray menu)
             AppThemeManager.ApplyToApplication(Framework.Settings.Instance.AppTheme);
@@ -178,7 +186,96 @@ namespace SidebarDiagnostics
         {
             Framework.Settings.Instance.MascotMode = on;
             Framework.Settings.Instance.Save();
+
+            // back to the sidebar from a non-elevated mascot: restart elevated so the sensors
+            // work (one UAC prompt). Cancelled: show the sidebar in this process anyway
+            if (!on && ((App)Current).RelaunchElevated())
+            {
+                Current.Shutdown();
+                return;
+            }
+
             ApplyDisplayMode();
+        }
+
+        // ---- Elevation ----
+
+        public static bool IsElevated
+        {
+            get
+            {
+                try
+                {
+                    using (var _id = System.Security.Principal.WindowsIdentity.GetCurrent())
+                    {
+                        return new System.Security.Principal.WindowsPrincipal(_id).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+                    }
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+        }
+
+        // an elevated instance's mutex may deny a normal process access: treat that as "running"
+        private bool TryAcquireInstanceMutex()
+        {
+            try
+            {
+                // an isolated test profile (SIDEMON_TEST_DIR) is its own instance
+                string _test = Environment.GetEnvironmentVariable("SIDEMON_TEST_DIR");
+                string _name = "Local\\SideMon_InstanceGuard" + (string.IsNullOrEmpty(_test) ? "" : "_test" + _test.ToUpperInvariant().Aggregate(2166136261u, (h, c) => (h ^ c) * 16777619u));
+                _instanceMutex = new System.Threading.Mutex(true, _name, out bool createdNew);
+                if (!createdNew)
+                {
+                    _instanceMutex.Dispose();
+                    _instanceMutex = null;
+                }
+                return createdNew;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                _instanceMutex = null;
+                return false;
+            }
+        }
+
+        // true when an elevated copy was started (the caller shuts this one down); false when
+        // already elevated or the UAC prompt was cancelled (this process keeps running)
+        private bool RelaunchElevated()
+        {
+            if (IsElevated)
+            {
+                return false;
+            }
+
+            // hand the single-instance guard over before the elevated copy checks it
+            _instanceMutex?.ReleaseMutex();
+            _instanceMutex?.Dispose();
+            _instanceMutex = null;
+
+            try
+            {
+                Process.Start(new ProcessStartInfo(Environment.ProcessPath)
+                {
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    Arguments = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Select(a => "\"" + a + "\""))
+                });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // 1223 = the user cancelled the UAC prompt
+                if (!(ex is System.ComponentModel.Win32Exception _w && _w.NativeErrorCode == 1223))
+                {
+                    ErrorLog.Write(ex);
+                }
+
+                TryAcquireInstanceMutex();
+                return false;
+            }
         }
 
         public static void ApplyDisplayMode()
@@ -445,7 +542,11 @@ namespace SidebarDiagnostics
 
         private void CheckSettings()
         {
-            if (Framework.Settings.Instance.RunAtStartup && !Utilities.Startup.StartupTaskExists())
+            // the logon task runs with highest privileges, so only an elevated process can
+            // (re)create it; a test profile (SIDEMON_TEST_DIR) must never repoint the real task
+            bool _canSyncTask = IsElevated && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIDEMON_TEST_DIR"));
+
+            if (_canSyncTask && Framework.Settings.Instance.RunAtStartup && !Utilities.Startup.StartupTaskExists())
             {
                 Utilities.Startup.EnableStartupTask();
             }
