@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -115,6 +116,50 @@ namespace SidebarDiagnostics.Mascot
             {
                 ApplyPose(_vm.Pose);
             }
+            else if (e.PropertyName == nameof(MascotViewModel.BalloonOpen))
+            {
+                UpdateCharacterLayout();
+            }
+        }
+
+        // state busts (optional): leaning on the open balloon's top edge
+        public static string BustFileName(MascotPose pose)
+        {
+            switch (pose)
+            {
+                case MascotPose.NearLimit: return "bust_warning.png";
+                case MascotPose.Error: return "bust_outage.png";
+                default: return "bust_operational.png";
+            }
+        }
+
+        // balloon open + bust available: bust on the balloon, full-body character hidden.
+        // Otherwise the classic layout (character beside the balloon, tail pointing at it).
+        private void UpdateCharacterLayout()
+        {
+            bool _bust = _vm.BalloonOpen && Bust.Source != null;
+
+            Bust.Visibility = _bust ? Visibility.Visible : Visibility.Collapsed;
+            BalloonTail.Visibility = _bust ? Visibility.Collapsed : Visibility.Visible;
+            CharacterHost.Visibility = _bust ? Visibility.Hidden : Visibility.Visible;
+
+            bool _alert = _shownPose == MascotPose.NearLimit || _shownPose == MascotPose.Error;
+            StateBadge.Visibility = (!_vm.BalloonOpen && _alert) ? Visibility.Visible : Visibility.Collapsed;
+            if (_alert)
+            {
+                bool _error = _shownPose == MascotPose.Error;
+                StateBadge.Background = new SolidColorBrush(_error ? Color.FromRgb(0xFF, 0x4D, 0x6D) : Color.FromRgb(0xFF, 0xC8, 0x3D));
+                StateBadge.BorderBrush = new SolidColorBrush(_error ? Color.FromRgb(0xFF, 0xE0, 0xE6) : Color.FromRgb(0xFF, 0xF3, 0xC4));
+                StateBadgeText.Text = _error ? "×" : "!";
+                StateBadgeText.Foreground = new SolidColorBrush(_error ? Colors.White : Color.FromRgb(0x4A, 0x2E, 0x00));
+            }
+        }
+
+        private void Bust_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            SpriteMenu.PlacementTarget = Bust;
+            SpriteMenu.IsOpen = true;
         }
 
         // ---------------- sprites ----------------
@@ -128,7 +173,7 @@ namespace SidebarDiagnostics.Mascot
 
             _shownPose = pose;
             string _name = SpriteFileName(pose);
-            BitmapImage _img = LoadSprite(_name) ?? (pose != MascotPose.Neutral ? LoadSprite(SpriteFileName(MascotPose.Neutral)) : null);
+            BitmapImage _img = LoadSprite(_name, SpriteFileName(MascotPose.Neutral));
 
             if (_img != null)
             {
@@ -143,11 +188,18 @@ namespace SidebarDiagnostics.Mascot
                 MissingText.Text = "Sprite ausente:\n" + _name;
                 MissingSprite.Visibility = Visibility.Visible;
             }
+
+            // a missing state bust falls back to the operational one, then to no bust at all
+            Bust.Source = LoadSprite(BustFileName(pose), BustFileName(MascotPose.Neutral));
+            UpdateCharacterLayout();
         }
 
-        private static BitmapImage LoadSprite(string fileName)
+        // folder first, then file: a user folder holding only neutral.png wins over the
+        // bundled placeholders for every pose
+        private static BitmapImage LoadSprite(params string[] fileNames)
         {
             foreach (string _dir in new[] { SpriteFolderUser, SpriteFolderBundled })
+            foreach (string fileName in fileNames)
             {
                 string _path = Path.Combine(_dir, fileName);
                 if (!File.Exists(_path)) continue;

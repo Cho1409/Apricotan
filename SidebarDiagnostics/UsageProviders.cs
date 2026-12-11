@@ -356,7 +356,7 @@ namespace SidebarDiagnostics.Monitoring.Providers
         private const string FallbackPrimaryModel = "claude-haiku-4-5-20251001";
         private const string FallbackSecondaryModel = "claude-3-haiku-20240307";
 
-        public static readonly TimeSpan FallbackMinInterval = TimeSpan.FromMinutes(5);
+        public static readonly TimeSpan FallbackMinInterval = TimeSpan.FromMinutes(15);
 
         private DateTimeOffset _lastFallbackAttemptUtc = DateTimeOffset.MinValue;
         private int _failureLoggedInStreak = 0;

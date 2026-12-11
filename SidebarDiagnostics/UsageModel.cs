@@ -214,7 +214,7 @@ namespace SidebarDiagnostics.Monitoring
                 foreach (var state in _states.Values)
                 {
                     state.Fetching = false;
-                    state.NextPollUtc = DateTime.MinValue;
+                    state.NextPollUtc = AutoRepollAtLocked(state);
                     state.Failures = 0;
                 }
             }
@@ -287,8 +287,17 @@ namespace SidebarDiagnostics.Monitoring
             catch { }
         }
 
-        // hard floor between two polls of the same provider
-        public static readonly TimeSpan MinInterval = TimeSpan.FromMinutes(5);
+        // hard floor between two polls of the same provider (was 5 min). Automatic re-polls
+        // (credential file touched, power resume / unlock, sidebar shown) also wait for it
+        // after a good reading: Claude Code rewrites ~/.claude.json all the time.
+        public static readonly TimeSpan MinInterval = TimeSpan.FromMinutes(15);
+
+        // earliest automatic re-poll: right away without a good reading, else MinInterval
+        // after the last good one
+        private static DateTime AutoRepollAtLocked(State state)
+        {
+            return state.LastGoodPollUtc == DateTime.MinValue ? DateTime.MinValue : state.LastGoodPollUtc + MinInterval;
+        }
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(60);
 
@@ -322,6 +331,7 @@ namespace SidebarDiagnostics.Monitoring
             public bool Fetching;
             public int Failures;
             public bool HasGoodPollInSession;
+            public DateTime LastGoodPollUtc = DateTime.MinValue;
             public string CredentialSig;
             public DateTime NextWatchUtc = DateTime.MinValue;
             public bool RepollAfterFetch;
@@ -349,7 +359,7 @@ namespace SidebarDiagnostics.Monitoring
             if (state.CredentialSig != null && !string.Equals(state.CredentialSig, _sig, StringComparison.Ordinal))
             {
                 state.Failures = 0;
-                state.NextPollUtc = DateTime.MinValue;
+                state.NextPollUtc = AutoRepollAtLocked(state);
                 state.HasCachedAccount = false;
                 state.CachedAccountSig = null;
                 state.CachedAccount = null;
@@ -732,7 +742,10 @@ namespace SidebarDiagnostics.Monitoring
                     if (session != null) session.Active = false;
                     _state.Failures = 0;
                     _state.HasGoodPollInSession = true;
-                    _state.NextPollUtc = _repollNow ? DateTime.MinValue : UtcNow() + MinInterval;
+                    // a credential change during this fetch no longer re-polls right away:
+                    // this reading is fresh, the floor applies
+                    _state.LastGoodPollUtc = UtcNow();
+                    _state.NextPollUtc = UtcNow() + MinInterval;
 
                     _state.Snapshot = new UsageSnapshot()
                     {
@@ -771,7 +784,7 @@ namespace SidebarDiagnostics.Monitoring
                         bool _useFastLadder = !_state.HasGoodPollInSession || (_nowUtc - _fastWindowStartUtc) < FastRetryWindow;
                         TimeSpan _delay = ComputeFailureDelay(_state.Failures, _useFastLadder, _result);
 
-                        _state.NextPollUtc = _repollNow ? DateTime.MinValue : _nowUtc + _delay;
+                        _state.NextPollUtc = _repollNow ? AutoRepollAtLocked(_state) : _nowUtc + _delay;
 
                         _state.Snapshot = new UsageSnapshot()
                         {

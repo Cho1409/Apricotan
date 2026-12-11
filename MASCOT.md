@@ -9,10 +9,16 @@ A barra lateral original continua disponível e é o modo padrão.
 - **Uma coleta só.** O mascote lê o `UsageRegistry` do SideMon (`UsageModel.cs`), o mesmo
   objeto estático que alimenta a barra: snapshots, horários de reset, `LastGoodAt`, status de
   erro e cache em disco. Não há segundo coletor, scraping nem cópia de tokens.
-- **Mesmos intervalos.** O mascote só chama `UsageRegistry.PollIfDue`, que respeita o piso de
-  5 min, o back-off, o `Retry-After` e a regra de uma consulta por vez por provedor. Só provedores
-  marcados em *Configurações › AI CLI Usage* são consultados. A única mudança no registro foi um
-  acessor de leitura, `IsFetching(id)`, para a pose "atualizando".
+- **Mesmos intervalos.** O mascote só chama `UsageRegistry.PollIfDue`, que respeita o piso entre
+  consultas, o back-off, o `Retry-After` e a regra de uma consulta por vez por provedor. Só
+  provedores marcados em *Configurações › AI CLI Usage* são consultados. A única mudança no
+  registro para o mascote foi um acessor de leitura, `IsFetching(id)`, para a pose "atualizando".
+- **Piso de 15 min** (`UsageRegistry.MinInterval`, era 5 min). Depois de uma leitura boa, nem as
+  reconsultas automáticas passam por cima dele: arquivo de credencial alterado (o Claude Code
+  reescreve `~/.claude.json` o tempo todo), retomada de energia, desbloqueio e barra mostrada.
+  Continuam imediatos: login em andamento, caminho alterado nas configurações e as novas tentativas
+  rápidas enquanto ainda não há leitura nenhuma. O fallback por mensagem do Claude também passou
+  para 15 min.
 - **Trocar de modo** só oculta ou mostra janelas no mesmo processo: sem novo login e sem consulta
   extra (a nova consulta forçada que `AppBarShow` fazia é suprimida nessa troca).
 - **Sem drivers nem administrador.** O manifesto é `asInvoker`: o modo Mascote abre como usuário
@@ -50,7 +56,13 @@ A barra lateral original continua disponível e é o modo padrão.
 Pasta `SidebarDiagnostics/Mascot/sprites/` (copiada para `<exe>\Mascot\sprites\`), ou
 `%LOCALAPPDATA%\SideMon\mascot\`, que tem prioridade e sobrevive a atualizações:
 
-`neutral.png` · `updating.png` · `near_limit.png` · `error.png`
+`neutral.png` · `updating.png` · `near_limit.png` · `error.png` (personagem de corpo inteiro, balão
+fechado; só `neutral.png` é obrigatório, as outras poses caem nele, e alerta/falha ganham um selo)
+
+`bust_operational.png` · `bust_warning.png` · `bust_outage.png` (opcionais: busto apoiado na borda
+de cima do balão aberto, por estado; com eles o corpo inteiro some enquanto o balão está aberto,
+sem eles vale o layout clássico com a personagem ao lado). A busca é por pasta: o que estiver em
+`%LOCALAPPDATA%\SideMon\mascot\` vence os placeholders embutidos para todas as poses.
 
 Os arquivos no repositório são **placeholders** (fada genérica) gerados por
 `tools/make_mascot_placeholders.ps1`. A arte da fada fica só em `%LOCALAPPDATA%\SideMon\mascot\`, fora do git,
